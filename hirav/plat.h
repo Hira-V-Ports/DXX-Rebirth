@@ -1,0 +1,80 @@
+#ifndef HIRAV_PLAT_H
+#define HIRAV_PLAT_H
+// plat.h -- what SDL (hirav/sdl_core.cpp) needs from the platform under it
+// (Hira-V; not part of DXX-Rebirth). Implemented by the frontend
+// (Descent/descent.cpp: the window manager, the audio ring, the clock) and by
+// the host reference (host/dxhost.cpp: a fixed clock, pictures and sound to
+// files). Plain C: the frontend is freestanding, the game hosted.
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The clock, in milliseconds from any start. plat_delay_ms sleeps (and, on
+// the host's fixed clock, is the only thing besides a present that moves it).
+uint32_t plat_ticks_ms(void);
+void     plat_delay_ms(uint32_t ms);
+// A microsecond clock for measuring only (hirav_phase_us): nothing the game
+// does depends on it.
+uint64_t plat_time_us(void);
+
+// Where a game frame's time goes, in microseconds since the platform last
+// cleared them (hirav/glue.cpp; added up in similar/main/game.cpp and
+// gamerend.cpp): HIRAV_PHASE_WAIT the frame timer's wait, _LOGIC the game's
+// frame (physics, AI), _3D the view, _2D the cockpit, gauges and HUD.
+enum { HIRAV_PHASE_WAIT, HIRAV_PHASE_LOGIC, HIRAV_PHASE_3D, HIRAV_PHASE_2D, HIRAV_PHASES };
+extern uint64_t hirav_phase_us[HIRAV_PHASES];
+
+// The picture: a w x h canvas of palette indices. plat_present shows one (the
+// game's whole screen, each row `pitch` bytes apart) with its palette, 256
+// entries of 0xRRGGBB, `palette_changed` if it is not the last one shown; it
+// returns when the picture is taken (on Hira-V: when a buffer is free, so a
+// present paces the game to the display).
+int  plat_video_open(int w, int h);
+void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int palette_changed);
+void plat_title(const char *title);
+void plat_cursor(int show);
+
+// Input, as SDL's: a key is an SDLKey (hirav/sdl/SDL.h) with the character it
+// types (0 for none); the pointer is where it is in the picture, its motion,
+// and the buttons (bit 0 left, 1 right, 2 middle).
+enum {
+	PLAT_NONE = 0,
+	PLAT_KEY_DOWN,          // key, unicode; `repeat` if the platform's own repeat
+	PLAT_KEY_UP,            // key
+	PLAT_MOUSE_MOVE,        // x, y, dx, dy, buttons
+	PLAT_MOUSE_DOWN,        // x, y, button (1 left, 2 middle, 3 right, 4/5 wheel)
+	PLAT_MOUSE_UP,          // x, y, button
+	PLAT_QUIT
+};
+typedef struct plat_event {
+	int type;
+	int key, unicode, repeat;
+	int x, y, dx, dy;
+	int button, buttons;
+} plat_event;
+int plat_poll(plat_event *e);      // 1 if *e is the next event, 0 if there is none
+
+// Sound: interleaved signed 16-bit frames at `rate`, `channels` (1 or 2).
+// plat_audio_room is how many frames the platform wants now (0: none yet);
+// plat_audio_write hands them over. SDL's callback is run to fill them each
+// time the game presents, sleeps or looks for events.
+int      plat_audio_open(int rate, int channels);
+// The audio lock (SDL_LockAudio): the game's changes to what is playing and the
+// filling never overlap. plat_audio_start: the platform may call `service` (which
+// fills) on a thread of its own besides, so the sound keeps going while the game
+// is busy -- loading a level, say -- as DOS's did from the card's interrupt (the
+// host reference does not: it fills only from the game's thread, on its clock).
+uint32_t plat_audio_room(void);
+void     plat_audio_write(const int16_t *frames, uint32_t n);
+void     plat_audio_close(void);
+void     plat_audio_lock(void);
+void     plat_audio_unlock(void);
+void     plat_audio_start(void (*service)(void));
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

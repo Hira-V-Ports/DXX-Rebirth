@@ -1,0 +1,20 @@
+# Build products: the board build (payload/Makefile) and the host reference (host/Makefile)
+/obj/
+/cross.log
+/host/obj-fast/
+/host/obj-ref/
+/host/gen/
+/host/dxhost
+/host/dxhost-ref
+/host/build.log
+# Descent's game data (Parallax's HOG/PIG, missions, demos, saves): copyrighted, never committed
+*.hog
+*.pig
+*.ham
+*.mvl
+*.rdl
+*.rl2
+*.msn
+*.dem
+*.plr
+*.sg?

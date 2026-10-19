@@ -1,0 +1,84 @@
+# host/Makefile -- the host reference (Hira-V; not part of DXX-Rebirth): the
+# same game sources, the same PhysFS and the same SDL subset as Descent.app,
+# built for this computer with host/dxhost.cpp in place of the frontend.
+#
+#   make -C Descent/host            dxhost       the port as Descent.app has it
+#   make -C Descent/host ref        dxhost-ref   ...without HIRAV_FAST: upstream's code paths
+#
+# dxhost DATA_DIR FRAMES [OUT] runs the game headless on a fixed clock (see
+# dxhost.cpp). Every speed change in the port is held to dxhost-ref by the
+# pictures and the sound the two make.
+CXX ?= g++-16
+CC  ?= gcc-16
+ifeq ($(origin CXX),default)
+CXX := g++-16
+endif
+ifeq ($(origin CC),default)
+CC := gcc-16
+endif
+
+D1X     := ../d1x
+# libADLMIDI (../adlmidi/): the music's MIDI player and OPL3 emulators -- no
+# embedded banks (Descent's own are loaded), only the emulators compared.
+ADL     := ../adlmidi/src
+ADL_SRCS  := $(addprefix $(ADL)/,adlmidi.cpp adlmidi_load.cpp adlmidi_midiplay.cpp adlmidi_opl3.cpp adlmidi_private.cpp \
+             adlmidi_sequencer.cpp chips/dosbox_opl3.cpp chips/dosbox/dbopl.cpp chips/nuked_opl3.cpp \
+             chips/nuked_opl3_fast.cpp chips/nuked_opl2.cpp chips/nuked_cqm.cpp chips/dosbox_opl2.cpp chips/opal_opl3.cpp)
+ADL_CSRCS := $(addprefix $(ADL)/,chips/nuked/nukedopl3.c chips/nuked/nukedopl2.c chips/nuked_fast/nukedopl3_fast.c \
+             chips/nuked_cqm/cqm.c chips/opal/opal.c wopl/wopl_file.c) $(wildcard $(ADL)/models/*.c)
+ADL_DEFS  := -DDISABLE_EMBEDDED_BANKS -DADLMIDI_DISABLE_JAVA_EMULATOR -DADLMIDI_DISABLE_ESFMU_EMULATOR \
+             -DADLMIDI_DISABLE_MAME_OPL2_EMULATOR -DADLMIDI_DISABLE_YMFM_EMULATOR -DBWMIDI_DISABLE_XMI_SUPPORT -DDOSBOX_NO_MUTEX
+SRCS    := $(filter-out $(D1X)/similar/main/kconfig.ui-table.cpp,$(shell find $(D1X) -name '*.cpp' | sort)) \
+           ../hirav/glue.cpp ../hirav/sdl_core.cpp ../hirav/music.cpp dxhost.cpp $(ADL_SRCS)
+CSRCS   := $(wildcard ../physfs/*.c) sys_host.c $(ADL_CSRCS)
+DEFS    := -DHIRAV -DDXX_VERSION_SEQ=0,61,0 -DDXX_BUILD_DESCENT=1 -DNDEBUG -DRELEASE -D__STDC_FORMAT_MACROS -DDXX_USE_SHAREPATH=0
+INCS    := -I../hirav -I../hirav/sdl -I$(D1X)/common/include -I$(D1X)/common/main -I$(D1X) \
+           -I$(D1X)/d1x-rebirth/main -I../physfs -Igen -I../adlmidi/include
+CXXFLAGS := -U__APPLE__ -U__MACH__ -O2 -g -std=gnu++23 -funsigned-char -fno-exceptions -fno-rtti -w $(DEFS) $(ADL_DEFS) $(INCS)
+CFLAGS   := -O2 -g -std=gnu11 -DHIRAV -DPHYSFS_SUPPORTS_DEFAULT=0 -DPHYSFS_SUPPORTS_HOG=1 -I../physfs -I../hirav $(ADL_DEFS) -w
+
+# libADLMIDI is built with its own switches only: D1X's -DRELEASE would rename
+# DBOPL's envelope state.
+ADL_CXXFLAGS := -O2 -g -std=gnu++23 -fno-exceptions -fno-rtti -w $(ADL_DEFS) -I../adlmidi/include
+ADL_CFLAGS   := -O2 -g -std=gnu11 -w $(ADL_DEFS)
+obj-fast/adlmidi/%.o obj-ref/adlmidi/%.o: CXXFLAGS = $(ADL_CXXFLAGS)
+obj-fast/adlmidi/%.o obj-ref/adlmidi/%.o: CFLAGS = $(ADL_CFLAGS)
+
+all: dxhost
+ref: dxhost-ref
+
+# kconfig's up/down/left/right links: generated from its own table, as SCons does
+gen/kconfig.udlr.h: $(D1X)/similar/main/kconfig.ui-table.cpp $(D1X)/similar/main/generate-kconfig-udlr.py ../hirav/dxxsconf.h
+	@mkdir -p gen
+	$(CXX) -E $(CXXFLAGS) -DDXX_KCONFIG_UI_ENUM=DXX_KCONFIG_UI_ENUM -DDXX_KCONFIG_UI_LABEL=DXX_KCONFIG_UI_LABEL -Dkc_item=kc_item $< -o gen/kconfig.ui-table.i
+	python3 -I $(D1X)/similar/main/generate-kconfig-udlr.py gen/kconfig.ui-table.i $@
+
+define variant
+OBJS_$(1) := $$(patsubst ../%.cpp,obj-$(1)/%.o,$$(SRCS:dxhost.cpp=../host/dxhost.cpp)) $$(patsubst ../%.c,obj-$(1)/%.o,$$(CSRCS:sys_host.c=../host/sys_host.c))
+obj-$(1)/%.o: ../%.cpp gen/kconfig.udlr.h
+	@mkdir -p $$(dir $$@)
+	$$(CXX) $$(CXXFLAGS) $(2) -MMD -MP -c $$< -o $$@
+obj-$(1)/%.o: ../%.c
+	@mkdir -p $$(dir $$@)
+	$$(CC) $$(CFLAGS) $(2) -MMD -MP -c $$< -o $$@
+-include $$(OBJS_$(1):.o=.d)
+endef
+$(eval $(call variant,fast,-DHIRAV_FAST))
+$(eval $(call variant,ref,))
+
+# kconfig.cpp is given the generated header first, as SCons does (-include)
+obj-fast/d1x/similar/main/kconfig.o obj-ref/d1x/similar/main/kconfig.o: CXXFLAGS += -include gen/kconfig.udlr.h
+
+
+# inferno.cpp's main is the game's; dxhost.cpp's main calls it
+obj-fast/d1x/similar/main/inferno.o obj-ref/d1x/similar/main/inferno.o: CXXFLAGS += -Dmain=d1x_main
+
+dxhost: $(OBJS_fast)
+	$(CXX) -o $@ $^
+dxhost-ref: $(OBJS_ref)
+	$(CXX) -o $@ $^
+
+clean:
+	rm -rf obj-fast obj-ref gen dxhost dxhost-ref
+
+.PHONY: all ref clean
