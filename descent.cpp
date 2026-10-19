@@ -108,6 +108,11 @@ u64 g_game_us = 0, g_span_game_us = 0;
 u32 g_span_max_us = 0;
 u64 g_span_wait_us = 0, g_span_sleep_us = 0;   // waiting for a buffer, in SDL_Delay
 u64 g_span_copy_us = 0;
+// The whole run's level pictures (a picture whose view took any time):
+// what each phase took, for the one summary line a timing run reads.
+u64 g_level_us[HIRAV_PHASES + 1] = {};     // the phases, then the copy
+u64 g_phase_seen[HIRAV_PHASES] = {};       // hirav_phase_us at the last present
+u32 g_level_pictures = 0;
 u32 g_span_pictures = 0, g_span_sleeps = 0;
 Clock g_span_start{};
 bool g_span_started = false;
@@ -498,6 +503,10 @@ void close_all()
         wm_destroy(g_win);
         g_win = -1;
     }
+    if (const u32 n = g_level_pictures)
+        Line().s("descent: level ").d(n).s(" pictures: logic ").d(u32(g_level_us[HIRAV_PHASE_LOGIC] / n))
+              .s(" 3D ").d(u32(g_level_us[HIRAV_PHASE_3D] / n)).s(" 2D ").d(u32(g_level_us[HIRAV_PHASE_2D] / n))
+              .s(" copy ").d(u32(g_level_us[HIRAV_PHASES] / n)).s(" us").out();
     if (g_presents)
         Line().s("descent: ").d(g_presents).s(" pictures, the game ").d(u32(g_game_us / g_presents))
               .s(" us each, the copy ").d(u32(g_copy_us / g_presents)).s(" us, ").d(g_waits).s(" waits for a buffer").out();
@@ -709,6 +718,13 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
     if (wm_present(g_win, b, g_canvas_id) == 0)
         g_queue[g_queued++] = b;
     ++g_presents;
+    if (hirav_phase_us[HIRAV_PHASE_3D] != g_phase_seen[HIRAV_PHASE_3D])
+    {
+        for (u32 i = 0; i < HIRAV_PHASES; ++i) g_level_us[i] += hirav_phase_us[i] - g_phase_seen[i];
+        g_level_us[HIRAV_PHASES] += copy;
+        ++g_level_pictures;
+    }
+    for (u32 i = 0; i < HIRAV_PHASES; ++i) g_phase_seen[i] = hirav_phase_us[i];
     // every 5 s: what a picture took, and where the rest of the time went
     ++g_span_pictures;
     if (!g_span_started) { g_span_start = called; g_span_started = true; }
@@ -724,6 +740,7 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
               .d(u32(hirav_phase_us[HIRAV_PHASE_LOGIC] / n)).s(", 3D ").d(u32(hirav_phase_us[HIRAV_PHASE_3D] / n))
               .s(", 2D ").d(u32(hirav_phase_us[HIRAV_PHASE_2D] / n)).s(", copy ").d(u32(g_span_copy_us / n)).out();
         for (u64 &p : hirav_phase_us) p = 0;
+        for (u64 &p : g_phase_seen) p = 0;
         g_span_copy_us = 0;
         g_span_game_us = g_span_wait_us = g_span_sleep_us = 0;
         g_span_max_us = g_span_pictures = g_span_sleeps = 0;

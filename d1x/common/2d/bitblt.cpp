@@ -27,6 +27,15 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <utility>
 #include <string.h>
 #include "u_mem.h"
+#if defined(HIRAV_FAST)
+#include "../../../../memword.hpp"
+#if defined(__riscv_dsp)
+#pragma push_macro("RELEASE")
+#undef RELEASE
+#include <nds_intrinsic.h>
+#pragma pop_macro("RELEASE")
+#endif
+#endif
 #include "gr.h"
 #include "rle.h"
 #include "dxxerror.h"
@@ -55,10 +64,49 @@ static void gr_bm_ubitblt0x_rle(grs_canvas &dest, unsigned w, unsigned h, int dx
 #if !DXX_USE_OGL
 static void gr_linear_rep_movsdm(uint8_t *const dest, const uint8_t *const src, const uint_fast32_t num_pixels)
 {
+#if defined(HIRAV_FAST)
+	/* Hira-V: a word at a time where source and destination are aligned
+	 * alike: the transparent (255) bytes found all at once (the Andes cmpeq8)
+	 * and kept from the destination: (s & ~m) | (d & m). A word with none is a plain store,
+	 * one with all is skipped. The same bytes. */
+	uint8_t *d = dest;
+	const uint8_t *sp = src;
+	uint_fast32_t n = num_pixels;
+	if (n >= 8 && ((reinterpret_cast<uintptr_t>(d) ^ reinterpret_cast<uintptr_t>(sp)) & 3) == 0)
+	{
+		for (; reinterpret_cast<uintptr_t>(d) & 3; --n, ++d, ++sp)
+			if (*sp != 255)
+				*d = *sp;
+		auto dw = reinterpret_cast<uint32_t *>(d);
+		auto sw = reinterpret_cast<const uint32_t *>(sp);
+		for (; n >= 4; n -= 4, ++dw, ++sw)
+		{
+			const uint32_t sv = *sw;
+#if defined(__riscv_dsp)
+			const uint32_t m = __nds__cmpeq8(sv, 0xffffffffu);		// the 255 bytes
+#else
+			// the 255 bytes: zero bytes of ~sv, exactly (Hacker's Delight 6-1)
+			const uint32_t t = ~sv;
+			const uint32_t z = ~(((t & 0x7f7f7f7fu) + 0x7f7f7f7fu) | t | 0x7f7f7f7fu);
+			const uint32_t m = (z >> 7) * 0xffu;
+#endif
+			if (!m)
+				*dw = sv;
+			else if (m != 0xffffffffu)
+				*dw = (sv & ~m) | (*dw & m);
+		}
+		d = reinterpret_cast<uint8_t *>(dw);
+		sp = reinterpret_cast<const uint8_t *>(sw);
+	}
+	for (; n; --n, ++d, ++sp)
+		if (*sp != 255)
+			*d = *sp;
+#else
 	auto predicate = [&](uint8_t s, uint8_t d) {
 		return s == 255 ? d : s;
 	};
 	std::transform(src, src + num_pixels, dest, dest, predicate);
+#endif
 }
 #endif
 
@@ -398,11 +446,170 @@ static void gr_bm_ubitblt00_rle(const unsigned w, const unsigned h, const int dx
 }
 
 #if !DXX_USE_OGL
+#if defined(HIRAV_FAST)
+/* Hira-V: THE MASKED RLE BLIT, CACHED. The cockpit (a whole-screen RLE
+ * bitmap with a see-through window) and the gauges are drawn again every
+ * frame, each row decoded from its RLE every time. Here each bitmap is
+ * decoded once -- every row expanded by the same expander into a row of
+ * 255s: 255 is the colour the expander leaves alone (transparent), so a byte
+ * that is not 255 is one it wrote, with that value -- and kept with each
+ * row's runs of written bytes. A blit then copies the runs, clipped to its
+ * columns: the same bytes in the same places. Keyed by the bitmap's data, size,
+ * flags and its row-length table (a bitmap paged in where another was is
+ * another key); the 32 last used kept. */
+namespace {
+
+struct rle_masked_cache
+{
+	struct run { uint16_t x, n; };
+	const uint8_t *data = nullptr;
+	unsigned w = 0, h = 0, flags = 0;
+	uint32_t key = 0;
+	uint32_t used = 0;
+	uint8_t *pixels = nullptr;		// w x h, decoded
+	run *runs = nullptr;			// every row's, in order
+	uint32_t *row_first = nullptr;	// h + 1: row r's runs are [row_first[r], row_first[r + 1])
+};
+
+std::array<rle_masked_cache, 32> rle_cache;
+uint32_t rle_cache_clock;
+
+uint32_t rle_table_key(const grs_bitmap &src)
+{
+	const unsigned n = (src.get_flag_mask(BM_FLAG_RLE_BIG) ? 2u : 1u) * src.bm_h + 4u;
+	uint32_t k = 2166136261u;
+	for (unsigned i = 0; i < n; ++i)
+		k = (k ^ src.bm_data[i]) * 16777619u;
+	return k;
+}
+
+const rle_masked_cache *rle_cached(const grs_bitmap &src)
+{
+	const unsigned flags = src.get_flag_mask(BM_FLAG_RLE_BIG | BM_FLAG_RLE);
+	const uint32_t key = rle_table_key(src);
+	rle_masked_cache *oldest = &rle_cache[0];
+	for (auto &c : rle_cache)
+	{
+		if (c.data == src.bm_data && c.w == src.bm_w && c.h == src.bm_h && c.flags == flags && c.key == key)
+		{
+			c.used = ++rle_cache_clock;
+			return &c;
+		}
+		if (c.used < oldest->used)
+			oldest = &c;
+	}
+	auto &c = *oldest;
+	free(c.pixels);
+	free(c.runs);
+	free(c.row_first);
+	c = {};
+	const unsigned w = src.bm_w, h = src.bm_h;
+	if (!w || !h || w > 65535)
+		return nullptr;
+	c.pixels = static_cast<uint8_t *>(aligned_alloc(32, (size_t{w} * h + 31) & ~size_t{31}));
+	c.row_first = static_cast<uint32_t *>(malloc(sizeof(uint32_t) * (h + 1)));
+	if (!c.pixels || !c.row_first)
+	{
+		free(c.pixels);
+		free(c.row_first);
+		c = {};
+		return nullptr;
+	}
+	memset(c.pixels, 255, size_t{w} * h);
+	bm_rle_window bw(src);
+	uint8_t *row = c.pixels;
+	for (unsigned r = 0; r < h; ++r, row += w)
+	{
+		gr_rle_expand_scanline_masked(row, bw.src_bits, 0, w - 1);
+		bw.advance_src_bits();
+	}
+	// the runs: counted, then kept
+	uint32_t nruns = 0;
+	for (unsigned i = 0; i < w * h; ++i)
+		nruns += c.pixels[i] != 255 && (i % w == 0 || c.pixels[i - 1] == 255);
+	c.runs = static_cast<rle_masked_cache::run *>(malloc(sizeof(rle_masked_cache::run) * (nruns ? nruns : 1)));
+	if (!c.runs)
+	{
+		free(c.pixels);
+		free(c.row_first);
+		c = {};
+		return nullptr;
+	}
+	uint32_t k = 0;
+	row = c.pixels;
+	for (unsigned r = 0; r < h; ++r, row += w)
+	{
+		c.row_first[r] = k;
+		for (unsigned x = 0; x < w;)
+		{
+			if (row[x] == 255) { ++x; continue; }
+			const unsigned x0 = x;
+			while (x < w && row[x] != 255)
+				++x;
+			c.runs[k++] = {uint16_t(x0), uint16_t(x - x0)};
+		}
+	}
+	c.row_first[h] = k;
+	c.data = src.bm_data;
+	c.w = w;
+	c.h = h;
+	c.flags = flags;
+	c.key = key;
+	c.used = ++rle_cache_clock;
+	return &c;
+}
+
+}
+
+static void gr_bm_ubitblt00m_rle(const unsigned w, const unsigned h, const int dx, const int dy, const int sx, const int sy, const grs_bitmap &src, grs_bitmap &dest)
+{
+	const rle_masked_cache *const c = rle_cached(src);
+	if (!c || unsigned(sy) + h > c->h || unsigned(sx) + w > c->w)
+	{
+		bm_rle_window bw(src);
+		bw.apply(sx + w - 1, h, sx, bw.init(dx, dy, sy, dest), dest.bm_rowsize, gr_rle_expand_scanline_masked);
+		return;
+	}
+	const unsigned x1 = sx, x2 = sx + w;	// the columns drawn: [x1, x2)
+	uint8_t *const dbase = &dest.get_bitmap_data()[(dest.bm_rowsize * dy) + dx];
+	/* Rows a block at a time, about 4 KiB of canvas: the block's decoded rows
+	 * touched, one run, then its canvas rows, then the runs copied into lines
+	 * that hit (memword.hpp's streaming rule; the cockpit is a whole screen of
+	 * cold canvas and cold pixels). Small blits are copied as they are. */
+	const unsigned block = w * h < 4096 ? h : (4096 / w ? 4096 / w : 1);
+	for (unsigned r0 = 0; r0 < h; r0 += block)
+	{
+		const unsigned n = h - r0 < block ? h - r0 : block;
+		if (block < h)
+		{
+			memword::touch_lines(c->pixels + size_t{sy + r0} * c->w + x1, size_t{n - 1} * c->w + w);
+			for (unsigned r = 0; r < n; ++r)
+				memword::touch_lines(dbase + size_t{r0 + r} * dest.bm_rowsize, w);
+		}
+		for (unsigned k = 0; k < n; ++k)
+		{
+			const unsigned r = sy + r0 + k;
+			uint8_t *const drow = dbase + size_t{r0 + k} * dest.bm_rowsize;
+			const uint8_t *const srow = c->pixels + size_t{r} * c->w;
+			for (uint32_t i = c->row_first[r], e = c->row_first[r + 1]; i < e; ++i)
+			{
+				unsigned a = c->runs[i].x, b = a + c->runs[i].n;
+				if (b <= x1 || a >= x2)
+					continue;
+				if (a < x1) a = x1;
+				if (b > x2) b = x2;
+				memcpy(drow + (a - x1), srow + a, b - a);
+			}
+		}
+	}
+}
+#else
 static void gr_bm_ubitblt00m_rle(const unsigned w, const unsigned h, const int dx, const int dy, const int sx, const int sy, const grs_bitmap &src, grs_bitmap &dest)
 {
 	bm_rle_window bw(src);
 	bw.apply(sx + w - 1, h, sx, bw.init(dx, dy, sy, dest), dest.bm_rowsize, gr_rle_expand_scanline_masked);
 }
+#endif
 
 // in rle.c
 
