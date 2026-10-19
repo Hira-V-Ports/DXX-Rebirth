@@ -6,16 +6,26 @@
 //   - a song: D1X's hmp2mid (common/misc/hmp.cpp) makes a standard MIDI file
 //     of it, and libADLMIDI (Descent/adlmidi/) plays that: its sequencer, its
 //     MIDI-to-OPL voice allocation, an OPL3 emulator (DOSBox's, at 48 kHz).
-//   - the instruments: Descent's own -- melodic.bnk and drum.bnk in the HOG,
-//     what its DOS sound driver (HMI's SOS) loaded into the card: AdLib
-//     Visual Composer banks of 128 two-operator instruments, a drum's key in
-//     its name record. With HMI's volume curve, deep tremolo and vibrato, as
-//     libADLMIDI's own import of these banks sets them.
+//   - the instruments: Descent's own, what its DOS sound driver (HMI's SOS)
+//     loaded into an FM card: AdLib Visual Composer banks of 128 two-operator
+//     instruments, a drum's key in its name record. Each song's pair is the one
+//     descent.sng names beside it (the registered game: melodic/drum, and
+//     ham-, int- and rick- pairs, whose melodic banks use the OPL3's waveform
+//     4); melodic.bnk and drum.bnk for a song it does not list, or with no
+//     descent.sng (the shareware). With HMI's volume curve, deep tremolo and
+//     vibrato, as libADLMIDI's own import of these banks sets them.
+//   - the arrangement: NAME.hmq where there is one, else NAME.hmp. The DOS
+//     game played the .hmq on FM cards (OPL2 and OPL3), the .hmp on General
+//     MIDI ones; the registered game has a .hmq for each song with its own
+//     banks -- fuller arrangements, written for those instruments.
 //   - the mix: hirav_music_mix adds a run of 48 kHz stereo frames into the
 //     game's mixer (similar/arch/sdl/digi_audio.cpp) at the game's music volume.
 #include <stdint.h>
 #include <string.h>
+#include <string>
 #include <vector>
+#include <strings.h>
+#include <stdio.h>
 #include "adlmidi.h"
 #include "physfsx.h"
 #include "hmp.h"
@@ -43,7 +53,9 @@ bool s_failed, s_playing, s_paused;
 int s_volume = 8;                       // the game's 0..8
 std::vector<uint8_t> s_song;            // the MIDI file playing (libADLMIDI keeps a pointer)
 
-// A BNK file from the HOG, whole.
+std::string s_melodic, s_drum;          // the banks loaded, by name ("" none yet)
+
+// A file from the game's data, whole.
 std::vector<uint8_t> read_whole(const char *name)
 {
 	std::vector<uint8_t> d;
@@ -62,9 +74,8 @@ std::vector<uint8_t> read_whole(const char *name)
 // instruments (mode, voice, the modulator's 13 bytes, the carrier's 13, the
 // two waveforms). Each operator: KSL, MULT, FB, AR, SL, EG, DR, RR, TL, AM,
 // VIB, KSR, CON.
-bool load_bank(const char *name, const bool percussive)
+bool load_bank(const std::vector<uint8_t> &d, const bool percussive)
 {
-	const auto d{read_whole(name)};
 	if (d.size() < 28)
 		return false;
 	auto u16 = [&](size_t o) { return unsigned(d[o] | d[o + 1] << 8); };
@@ -126,18 +137,46 @@ bool ensure_player()
 	adl_switchEmulator(s_player, HIRAV_MUSIC_EMULATOR);
 	adl_setNumChips(s_player, 1);
 	adl_reserveBanks(s_player, 2);
-	if (!load_bank("melodic.bnk", false) || !load_bank("drum.bnk", true))
-	{
-		con_printf(CON_URGENT, "music: no melodic.bnk/drum.bnk -- no music");
-		adl_close(s_player);
-		s_player = nullptr;
-		return false;
-	}
 	adl_setVolumeRangeModel(s_player, ADLMIDI_VolumeModel_HMI);
 	adl_setHTremolo(s_player, 1);
 	adl_setHVibrato(s_player, 1);
 	s_failed = false;
 	return true;
+}
+
+// The banks descent.sng names for a song (its first word the song's file
+// name, any case; the next two its melodic and drum banks), else Descent's
+// defaults.
+void song_banks(const char *filename, std::string &melodic, std::string &drum)
+{
+	melodic = "melodic.bnk";
+	drum = "drum.bnk";
+	const auto sng{read_whole("descent.sng")};
+	const char *p = reinterpret_cast<const char *>(sng.data()), *const end = p + sng.size();
+	while (p < end)
+	{
+		const char *const eol = static_cast<const char *>(memchr(p, '\n', size_t(end - p)));
+		const char *const le = eol ? eol : end;
+		std::string word[3];
+		unsigned n = 0;
+		for (const char *q = p; q < le && n < 3;)
+		{
+			while (q < le && (*q == ' ' || *q == '\t' || *q == '\r'))
+				++q;
+			const char *const w = q;
+			while (q < le && *q != ' ' && *q != '\t' && *q != '\r')
+				++q;
+			if (q > w)
+				word[n++].assign(w, size_t(q - w));
+		}
+		if (n == 3 && !strcasecmp(word[0].c_str(), filename))
+		{
+			melodic = word[1];
+			drum = word[2];
+			return;
+		}
+		p = le + 1;
+	}
 }
 
 }  // namespace
@@ -154,14 +193,48 @@ bool hirav_music_play(const char *filename, const int repeat)
 	SDL_LockAudio();
 	s_playing = false;
 	SDL_UnlockAudio();
-	auto &&[mid, err]{hmp2mid(filename)};
+	// the FM arrangement where there is one
+	char name[PATH_MAX];
+	snprintf(name, sizeof name, "%s", filename);
+	if (const size_t l = strlen(name); l > 4 && !strcasecmp(name + l - 4, ".hmp"))
+	{
+		name[l - 1] = name[l - 1] == 'P' ? 'Q' : 'q';
+		if (!PHYSFSX_exists_ignorecase(name))
+			snprintf(name, sizeof name, "%s", filename);
+	}
+	auto &&[mid, err]{hmp2mid(name)};
 	if (err != hmp_open_error::None || mid.empty())
 	{
-		con_printf(CON_URGENT, "music: %s: not read (%u)", filename, static_cast<unsigned>(err));
+		con_printf(CON_URGENT, "music: %s: not read (%u)", name, static_cast<unsigned>(err));
 		return false;
+	}
+	// its banks, read here (outside the lock) when they are not the ones loaded
+	std::string melodic, drum;
+	song_banks(filename, melodic, drum);
+	std::vector<uint8_t> mbank, dbank;
+	if (melodic != s_melodic || drum != s_drum)
+	{
+		mbank = read_whole(melodic.c_str());
+		dbank = read_whole(drum.c_str());
+		if (mbank.empty() || dbank.empty())
+		{
+			con_printf(CON_URGENT, "music: %s: no %s/%s -- no music", filename, melodic.c_str(), drum.c_str());
+			return false;
+		}
 	}
 	SDL_LockAudio();
 	bool ok = ensure_player();
+	if (ok && !mbank.empty())
+	{
+		s_melodic.clear();
+		s_drum.clear();
+		ok = load_bank(mbank, false) && load_bank(dbank, true);
+		if (ok)
+		{
+			s_melodic = melodic;
+			s_drum = drum;
+		}
+	}
 	if (ok)
 	{
 		s_song = std::move(mid);
@@ -175,9 +248,9 @@ bool hirav_music_play(const char *filename, const int repeat)
 	}
 	SDL_UnlockAudio();
 	if (s_player && !ok)
-		con_printf(CON_URGENT, "music: %s: %s", filename, adl_errorInfo(s_player));
+		con_printf(CON_URGENT, "music: %s: %s", name, adl_errorInfo(s_player));
 	else if (ok)
-		con_printf(CON_VERBOSE, "music: %s", filename);
+		con_printf(CON_VERBOSE, "music: %s, %s/%s", name, melodic.c_str(), drum.c_str());
 	return ok;
 }
 

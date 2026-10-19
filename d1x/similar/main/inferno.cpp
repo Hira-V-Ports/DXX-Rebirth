@@ -469,7 +469,19 @@ static int main(int argc, char *argv[])
 		return(0);
 
 #if DXX_BUILD_DESCENT == 1
+#if defined(HIRAV)
+	/* Hira-V: the HOG FIRST in the search path. Upstream appends it, so every
+	 * file the game opens is looked for in the write directory (the card's
+	 * /sd/config/Descent/) and the data folder (/net/descent/) before the HOG
+	 * that holds nearly all of them -- a stat, a failed open and a stat in
+	 * each, some 750 to reach the first level, every one a FAT directory walk
+	 * over the card's SPI or a round trip on /net. Files not in the HOG (the
+	 * PIG, the pilot, the settings) are found where they were; a loose file
+	 * can no longer override one in the HOG. */
+	const auto descent_hog = make_PHYSFSX_ComputedPathMount(descent_hog_basename, physfs_search_path::prepend);
+#else
 	const auto descent_hog = make_PHYSFSX_ComputedPathMount(descent_hog_basename, physfs_search_path::append);
+#endif
 #define DXX_NAME_NUMBER	"1"
 #define DXX_HOGFILE_NAMES	"descent.hog"
 #elif DXX_BUILD_DESCENT == 2

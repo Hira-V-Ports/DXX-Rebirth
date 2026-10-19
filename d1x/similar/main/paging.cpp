@@ -72,7 +72,14 @@ static void paging_touch_vclip(const vclip &vc, const unsigned line
 		range_type r;
 	} u{};
 #if defined(HIRAV)
-	/* Hira-V: no exceptions -- a bad range is reported and the game exits */
+	/* Hira-V: no exceptions -- the range's one check made first, and a bad
+	 * one reported and the vclip's paging skipped, as upstream's catch does
+	 * (a throw would end the game) */
+	if (vc.num_frames > std::size(vc.frames))
+	{
+		con_printf(CON_URGENT, "%s:%u: vc.frames: %u frames of %u", __FILE__, line, vc.num_frames, static_cast<unsigned>(std::size(vc.frames)));
+		return;
+	}
 	{
 		new(&u.r) range_type(partial_const_range<partial_range_detail::required_buffer_size<sizeof(__FILE__), sizeof("vc.frames")>>(__FILE__, line, "vc.frames", vc.frames, vc.num_frames));
 		static_assert(std::is_trivially_destructible<range_type>::value, "partial_range destructor not called");
