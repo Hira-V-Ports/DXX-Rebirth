@@ -12,7 +12,8 @@
 //                     @FILE: the script from that file
 //   --frames N        the report, "descent: done", and out, after N pictures
 //   --seconds N       ...or after N seconds
-//   --scale 1|2       the picture at 1x or 2x, over the scale setting
+//   --1x .. --4x      the picture 1 to 4 times as big (the window manager's
+//                     magnify), over the scale setting -- user/magnify.hpp
 //   --fixed-clock     the host's clock: 1/60 s a picture, and only what the
 //                     game sleeps besides
 //
@@ -30,29 +31,29 @@
 // THE SETTINGS, /sd/config/Descent/app.cfg over app.base.cfg (ucfg):
 //
 //   data = /sd/descent/          where descent.hog is; one line a folder, in order
-//   scale = auto                 the picture at 1x or 2x (auto: 2x if the screen holds it)
+//   scale = auto                 the picture 1 to 4 times as big (auto: 2); --1x .. --4x
+//                                win over it; either cut to what the screen holds
 //
 // THE PICTURE is palette indices (WM_INDEXED8), the game's 256 colours the
-// canvas palette's. At 2x each pixel is doubled across (four of the A25's DSP
-// byte unpacks a row word) and each row twice.
+// canvas palette's, in a canvas the picture's own size: bigger is the window
+// manager's magnify (WM_MAGNIFY -- the GPU draws each pixel N x N), so the
+// game's 64,000 bytes are all that is ever copied.
 //
 // THE CLOCK. A present waits for a free buffer of three, so the game runs at
 // the display's 60 frames a second at most (its VSync setting is on), and
 // measures its own frame time.
 //
-// THE SOUND: the game's mixer (48 kHz stereo, hirav's in digi_audio.cpp) is
-// run whenever the game presents, sleeps or looks for events, to keep the
-// ring a few display frames ahead.
+// THE SOUND: the game's mixer (48 kHz stereo, hirav's in digi_audio.cpp) and
+// the music are run whenever the game presents, sleeps or looks for events,
+// and by an audio thread every few milliseconds (it keeps playing while the
+// game loads), to keep the ring a few display frames ahead.
 #include "libu.hpp"
-#include "../memword.hpp"
 #include "ucfg.hpp"
+#include "magnify.hpp"
 #include "../umutex.hpp"
 #include "ui/fit.hpp"
 #include "plat.h"
 #include "SDL.h"
-#ifdef __riscv_dsp
-#include <nds_intrinsic.h>
-#endif
 
 using namespace u;
 
@@ -91,8 +92,8 @@ u32* g_palette = nullptr;                 // the canvas's (the GPU's) 256 entrie
 i32  g_shown = -1;
 u32  g_queue[kBuffers] = {};
 u32  g_queued = 0;
-u32  g_scale = 1;                         // 1 or 2
-u32  g_scale_arg = 0;                     // --scale: 1 or 2 over the setting
+u32  g_scale = 1;                         // the window's magnify, 1..4 (the canvas is 1:1)
+const Args *g_args = nullptr;             // umain's: the --Nx options
 i32  g_gw = 0, g_gh = 0;                  // the game's picture
 i32  g_ox = 0, g_oy = 0;                  // where it is in the client
 char g_title[usys::kTitleMax] = "Descent";
@@ -164,8 +165,8 @@ void on_shown(u32 b)
 
 void layout()
 {
-    g_ox = i32(g_cw) > g_gw * i32(g_scale) ? (i32(g_cw) - g_gw * i32(g_scale)) / 2 & ~3 : 0;
-    g_oy = i32(g_ch) > g_gh * i32(g_scale) ? (i32(g_ch) - g_gh * i32(g_scale)) / 2 : 0;
+    g_ox = i32(g_cw) > g_gw ? (i32(g_cw) - g_gw) / 2 & ~3 : 0;
+    g_oy = i32(g_ch) > g_gh ? (i32(g_ch) - g_gh) / 2 : 0;
     for (u32 b = 0; b < kBuffers; ++b) memset(g_canvas + b * g_stride * g_ch, 0, g_stride * g_ch);
 }
 
@@ -271,7 +272,8 @@ void release_all()
 // The pointer, in the game's picture.
 void pointer(const usys::WmEvent &e)
 {
-    const i32 x = (e.x - g_ox) / i32(g_scale), y = (e.y - g_oy) / i32(g_scale);
+    // the client area's coordinates: g_scale to a canvas pixel
+    const i32 x = e.x / i32(g_scale) - g_ox, y = e.y / i32(g_scale) - g_oy;
     plat_event p{};
     p.x = x;
     p.y = y;
@@ -337,68 +339,21 @@ void events(bool block)
 }
 
 // ---------------------------------------------------------------------------
-//  The picture: one row of the game's, doubled across (2x)
+//  The picture
 // ---------------------------------------------------------------------------
-void double_row(u32 *dst, const u32 *src, u32 words)
-{
-    for (u32 i = 0; i < words; ++i)
-    {
-        const u32 w = src[i];
-#ifdef __riscv_dsp
-        // bytes 1,0 and 3,2 to halfwords, then each halfword's byte into both
-        const u32 lo = __nds__zunpkd810(w), hi = __nds__zunpkd832(w);
-        dst[2 * i] = lo | lo << 8;
-        dst[2 * i + 1] = hi | hi << 8;
-#else
-        const u32 lo = (w & 0xFFu) | (w & 0xFF00u) << 8, hi = (w >> 16 & 0xFFu) | (w >> 24) << 16;
-        dst[2 * i] = lo | lo << 8;
-        dst[2 * i + 1] = hi | hi << 8;
-#endif
-    }
-}
-
-// The game's picture into the canvas. Both are DDR, and the canvas is cold
-// (the GPU read it last), so this is memcpy's streaming rule (memword.hpp,
-// docs/Memcpy_Resample.md): lines brought in by loads in runs of one stream,
-// then the work on lines that hit. The game's rows are 320 bytes -- ten cache
-// lines -- 32-byte aligned (hirav/sdl_core.cpp), and a canvas row's stride is a
-// multiple of 32, so at 1x in a window the picture's size the two are the same
-// contiguous 64,000 bytes: one memcpy, which pipelines it. At 2x: groups of
-// rows, about 4 KiB of canvas each -- the group's source touched, then its
-// canvas rows (one run when they are contiguous), then widened and copied.
+// The game's picture into the canvas -- always 1:1: a bigger picture is the
+// window manager's magnify (the GPU sends each canvas row N times). Both are
+// DDR; the game's rows are 320 bytes, 32-byte aligned (hirav/sdl_core.cpp),
+// and a canvas row's stride is a multiple of 32, so in a window the picture's
+// size the two are the same contiguous 64,000 bytes: one memcpy, which
+// streams it (memword.hpp, docs/Memcpy_Resample.md).
 void copy_picture(u8 *base, const u8 *pixels, u32 pitch, u32 rows, u32 cols)
 {
-    if (g_scale != 2)
-    {
-        if (pitch == cols && g_stride == cols)
-            memcpy(base, pixels, rows * cols);
-        else
-            for (u32 y = 0; y < rows; ++y)
-                memcpy(base + y * g_stride, pixels + y * pitch, cols);
-        return;
-    }
-    const u32 wide = 2 * cols;                         // a canvas row's bytes
-    const u32 group = 4096 / (2 * wide) ? 4096 / (2 * wide) : 1;
-    for (u32 y0 = 0; y0 < rows; y0 += group)
-    {
-        const u32 n = rows - y0 < group ? rows - y0 : group;
-        const u8 *const src = pixels + y0 * pitch;
-        u8 *const dst = base + 2 * y0 * g_stride;
-        if (pitch == cols)
-            memword::touch_lines(src, n * cols);
-        else
-            for (u32 y = 0; y < n; ++y) memword::touch_lines(src + y * pitch, cols);
-        if (g_stride == wide)
-            memword::touch_lines(dst, 2 * n * wide);
-        else
-            for (u32 y = 0; y < 2 * n; ++y) memword::touch_lines(dst + y * g_stride, wide);
-        for (u32 y = 0; y < n; ++y)
-        {
-            u8 *const d0 = dst + 2 * y * g_stride;
-            double_row(reinterpret_cast<u32 *>(d0), reinterpret_cast<const u32 *>(src + y * pitch), cols / 4);
-            memword::copy_words(d0 + g_stride, d0, wide);
-        }
-    }
+    if (pitch == cols && g_stride == cols)
+        memcpy(base, pixels, rows * cols);
+    else
+        for (u32 y = 0; y < rows; ++y)
+            memcpy(base + y * g_stride, pixels + y * pitch, cols);
 }
 
 // ---------------------------------------------------------------------------
@@ -417,21 +372,20 @@ bool open_window(i32 w, i32 h)
     usys::WmCreate req{};
     usys::WmGeometry geo{};
     const bool have_geo = wm_geometry(-1, &geo) == 0;
+    // How big: --1x .. --4x, else the setting (auto: 2), cut to what fits
     char scale[8] = "auto";
-    if (g_scale_arg) scale[0] = char('0' + g_scale_arg), scale[1] = 0;
-    else g_config.get("scale", scale, sizeof scale);
-    g_scale = scale[0] == '1' ? 1 : 2;
-    if (scale[0] != '1' && scale[0] != '2' && have_geo &&
-        (geo.screen_w - geo.left - geo.right < 2 * w || geo.screen_h - geo.top - geo.bottom < 2 * h))
-        g_scale = 1;
-    req.w = u32(w) * g_scale;
-    req.h = u32(h) * g_scale;
+    g_config.get("scale", scale, sizeof scale);
+    const u32 preferred = scale[0] >= '1' && scale[0] <= '4' ? u32(scale[0] - '0') : 2u;
+    g_scale = magnify::choose(*g_args, u32(w), u32(h), preferred, have_geo ? &geo : nullptr);
+    req.w = u32(w);
+    req.h = u32(h);
     req.bg = 0xFF000000u;
-    req.flags = usys::WM_INDEXED8;
+    req.flags = usys::WM_INDEXED8 | magnify::flag(g_scale);
     req.buffers = kBuffers;
     if (have_geo)
     {
-        ui::fit::Place p{-1, -1, i32(req.w), i32(req.h)};
+        // placed by its magnified size; the canvas stays w x h
+        ui::fit::Place p{-1, -1, i32(req.w * g_scale), i32(req.h * g_scale)};
         g_state->get("main.x", p.x);
         g_state->get("main.y", p.y);
         if (p.x < 0 && p.y < 0)
@@ -440,7 +394,7 @@ bool open_window(i32 w, i32 h)
             p.y = (geo.screen_h - (p.h + geo.top + geo.bottom)) / 2;
         }
         p = ui::fit::window(p, ui::fit::Screen{geo.screen_w, geo.screen_h, geo.left, geo.top, geo.right, geo.bottom});
-        req.x = p.x; req.y = p.y; req.w = u32(p.w); req.h = u32(p.h);
+        req.x = p.x; req.y = p.y;
     }
     else
         req.flags |= usys::WM_PLACE_AUTO;
@@ -703,8 +657,8 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
     g_span_wait_us += us_between(w0, clock());
     const Clock t0 = clock();
     u8 *const base = g_canvas + b * g_stride * g_ch + u32(g_oy) * g_stride + u32(g_ox);
-    const i32 rows = g_gh * i32(g_scale) <= i32(g_ch) ? g_gh : i32(g_ch) / i32(g_scale);
-    const i32 cols = g_gw * i32(g_scale) <= i32(g_cw) ? g_gw : i32(g_cw) / i32(g_scale);
+    const i32 rows = g_gh <= i32(g_ch) ? g_gh : i32(g_ch);
+    const i32 cols = g_gw <= i32(g_cw) ? g_gw : i32(g_cw);
     copy_picture(base, pixels, u32(pitch), u32(rows), u32(cols));
     if (palette_changed)
         for (u32 i = 0; i < 256; ++i)
@@ -887,6 +841,7 @@ void plat_audio_start(void (*service)(void))
 
 int umain(const Args &args)
 {
+    g_args = &args;
     g_config = ucfg::load_cfg(args);
     g_state = new ucfg::State(args);
 
@@ -922,12 +877,7 @@ int umain(const Args &args)
             if (word[0] == '-' && word[1] == '-' && !word[2]) pass = true;
             else if (!strcmp(word, "--input")) next(script, sizeof script);
             else if (!strcmp(word, "--fixed-clock")) g_fixed = true;
-            else if (!strcmp(word, "--scale"))
-            {
-                char n[8] = {};
-                next(n, sizeof n);
-                g_scale_arg = n[0] == '1' ? 1 : n[0] == '2' ? 2 : 0;
-            }
+            else if (magnify::is_option(args[a])) {}          // open_window's
             else if (!strcmp(word, "--frames") || !strcmp(word, "--seconds"))
             {
                 char n[16] = {};
@@ -935,7 +885,7 @@ int umain(const Args &args)
                 u32 &v = word[2] == 'f' ? g_stop_after : g_stop_seconds;
                 for (const char *d = n; *d >= '0' && *d <= '9'; ++d) v = v * 10 + u32(*d - '0');
             }
-            else { Line().s("descent: what is ").s(word).s("? (--input SCRIPT, --frames N, --seconds N, --scale 1|2, --fixed-clock, -- D1X's own)").out(); return 2; }
+            else { Line().s("descent: what is ").s(word).s("? (--input SCRIPT, --frames N, --seconds N, --1x..--4x, --fixed-clock, -- D1X's own)").out(); return 2; }
             continue;
         }
         cat(words[argc], kPath, word);
