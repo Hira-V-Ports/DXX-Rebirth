@@ -773,7 +773,7 @@ int plat_audio_open(int rate, int channels)
     g_abuf->h = usys::AudioRing{};
     memset(g_abuf->s, 0, sizeof g_abuf->s);   // an underrun plays silence, not old memory
     usys::AudioOpen ao{};
-    ao.ring = u32(uintptr_t(g_abuf));
+    ao.ring = uintptr_t(g_abuf);
     ao.samples = kRing;
     ao.channels = 2;
     ao.volume = usys::AUDIO_UNITY;
