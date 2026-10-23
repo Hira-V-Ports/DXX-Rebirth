@@ -75,7 +75,6 @@ constexpr u32 kBuffers = 3;
 constexpr u32 kRing = 4096;               // frames (left/right pairs): 5 display frames
 constexpr u32 kAhead = 3;                 // display frames of sound kept in the ring
 constexpr u32 kPath = 256;
-constexpr u32 kExt = 0x100;               // keys.hpp: the E0 page of a Set-2 code
 
 void say(const char *s) { Line().s("descent: ").s(s).out(); }
 void close_all();
@@ -177,7 +176,7 @@ constexpr u32 kEvents = 256;
 plat_event g_events[kEvents];
 u32 g_ev_head = 0, g_ev_count = 0;
 i32 g_mouse_x = 0, g_mouse_y = 0;
-bool g_down[512] = {};                    // Set-2 codes held: let go when the focus goes
+bool g_down[256] = {};                    // keys held, by usage: let go when the focus goes
 
 void post(const plat_event &e)
 {
@@ -185,53 +184,53 @@ void post(const plat_event &e)
     g_events[(g_ev_head + g_ev_count++) % kEvents] = e;
 }
 
-// A Set-2 code (E0 page at kExt) to the SDL key the game knows it by.
+// A key, by position (its USB usage, usys::HID_KEY_*), to the SDL key the game knows it by.
 int sdl_key(u32 code)
 {
     switch (code)
     {
     // letters
-    case 0x1C: return SDLK_a; case 0x32: return SDLK_b; case 0x21: return SDLK_c; case 0x23: return SDLK_d;
-    case 0x24: return SDLK_e; case 0x2B: return SDLK_f; case 0x34: return SDLK_g; case 0x33: return SDLK_h;
-    case 0x43: return SDLK_i; case 0x3B: return SDLK_j; case 0x42: return SDLK_k; case 0x4B: return SDLK_l;
-    case 0x3A: return SDLK_m; case 0x31: return SDLK_n; case 0x44: return SDLK_o; case 0x4D: return SDLK_p;
-    case 0x15: return SDLK_q; case 0x2D: return SDLK_r; case 0x1B: return SDLK_s; case 0x2C: return SDLK_t;
-    case 0x3C: return SDLK_u; case 0x2A: return SDLK_v; case 0x1D: return SDLK_w; case 0x22: return SDLK_x;
-    case 0x35: return SDLK_y; case 0x1A: return SDLK_z;
+    case usys::HID_KEY_A: return SDLK_a; case usys::HID_KEY_B: return SDLK_b; case usys::HID_KEY_C: return SDLK_c; case usys::HID_KEY_D: return SDLK_d;
+    case usys::HID_KEY_E: return SDLK_e; case usys::HID_KEY_F: return SDLK_f; case usys::HID_KEY_G: return SDLK_g; case usys::HID_KEY_H: return SDLK_h;
+    case usys::HID_KEY_I: return SDLK_i; case usys::HID_KEY_J: return SDLK_j; case usys::HID_KEY_K: return SDLK_k; case usys::HID_KEY_L: return SDLK_l;
+    case usys::HID_KEY_M: return SDLK_m; case usys::HID_KEY_N: return SDLK_n; case usys::HID_KEY_O: return SDLK_o; case usys::HID_KEY_P: return SDLK_p;
+    case usys::HID_KEY_Q: return SDLK_q; case usys::HID_KEY_R: return SDLK_r; case usys::HID_KEY_S: return SDLK_s; case usys::HID_KEY_T: return SDLK_t;
+    case usys::HID_KEY_U: return SDLK_u; case usys::HID_KEY_V: return SDLK_v; case usys::HID_KEY_W: return SDLK_w; case usys::HID_KEY_X: return SDLK_x;
+    case usys::HID_KEY_Y: return SDLK_y; case usys::HID_KEY_Z: return SDLK_z;
     // digits
-    case 0x16: return SDLK_1; case 0x1E: return SDLK_2; case 0x26: return SDLK_3; case 0x25: return SDLK_4;
-    case 0x2E: return SDLK_5; case 0x36: return SDLK_6; case 0x3D: return SDLK_7; case 0x3E: return SDLK_8;
-    case 0x46: return SDLK_9; case 0x45: return SDLK_0;
+    case usys::HID_KEY_1: return SDLK_1; case usys::HID_KEY_2: return SDLK_2; case usys::HID_KEY_3: return SDLK_3; case usys::HID_KEY_4: return SDLK_4;
+    case usys::HID_KEY_5: return SDLK_5; case usys::HID_KEY_6: return SDLK_6; case usys::HID_KEY_7: return SDLK_7; case usys::HID_KEY_8: return SDLK_8;
+    case usys::HID_KEY_9: return SDLK_9; case usys::HID_KEY_0: return SDLK_0;
     // punctuation
-    case 0x0E: return SDLK_BACKQUOTE; case 0x4E: return SDLK_MINUS; case 0x55: return SDLK_EQUALS;
-    case 0x54: return SDLK_LEFTBRACKET; case 0x5B: return SDLK_RIGHTBRACKET; case 0x5D: return SDLK_BACKSLASH;
-    case 0x4C: return SDLK_SEMICOLON; case 0x52: return SDLK_QUOTE; case 0x41: return SDLK_COMMA;
-    case 0x49: return SDLK_PERIOD; case 0x4A: return SDLK_SLASH;
+    case usys::HID_KEY_GRAVE: return SDLK_BACKQUOTE; case usys::HID_KEY_MINUS: return SDLK_MINUS; case usys::HID_KEY_EQUALS: return SDLK_EQUALS;
+    case usys::HID_KEY_LBRACKET: return SDLK_LEFTBRACKET; case usys::HID_KEY_RBRACKET: return SDLK_RIGHTBRACKET; case usys::HID_KEY_BACKSLASH: return SDLK_BACKSLASH;
+    case usys::HID_KEY_SEMICOLON: return SDLK_SEMICOLON; case usys::HID_KEY_APOSTROPHE: return SDLK_QUOTE; case usys::HID_KEY_COMMA: return SDLK_COMMA;
+    case usys::HID_KEY_PERIOD: return SDLK_PERIOD; case usys::HID_KEY_SLASH: return SDLK_SLASH;
     // the rest of the main block
-    case 0x29: return SDLK_SPACE; case 0x0D: return SDLK_TAB; case 0x5A: return SDLK_RETURN;
-    case 0x66: return SDLK_BACKSPACE; case 0x76: return SDLK_ESCAPE; case 0x58: return SDLK_CAPSLOCK;
-    case 0x12: return SDLK_LSHIFT; case 0x59: return SDLK_RSHIFT;
-    case 0x14: return SDLK_LCTRL; case kExt | 0x14: return SDLK_RCTRL;
-    case 0x11: return SDLK_LALT; case kExt | 0x11: return SDLK_RALT;
-    case kExt | 0x1F: return SDLK_LMETA; case kExt | 0x27: return SDLK_RMETA;
+    case usys::HID_KEY_SPACE: return SDLK_SPACE; case usys::HID_KEY_TAB: return SDLK_TAB; case usys::HID_KEY_ENTER: return SDLK_RETURN;
+    case usys::HID_KEY_BACKSPACE: return SDLK_BACKSPACE; case usys::HID_KEY_ESCAPE: return SDLK_ESCAPE; case usys::HID_KEY_CAPSLOCK: return SDLK_CAPSLOCK;
+    case usys::HID_KEY_LSHIFT: return SDLK_LSHIFT; case usys::HID_KEY_RSHIFT: return SDLK_RSHIFT;
+    case usys::HID_KEY_LCTRL: return SDLK_LCTRL; case usys::HID_KEY_RCTRL: return SDLK_RCTRL;
+    case usys::HID_KEY_LALT: return SDLK_LALT; case usys::HID_KEY_RALT: return SDLK_RALT;
+    case usys::HID_KEY_LGUI: return SDLK_LMETA; case usys::HID_KEY_RGUI: return SDLK_RMETA;
     // function keys
-    case 0x05: return SDLK_F1; case 0x06: return SDLK_F2; case 0x04: return SDLK_F3; case 0x0C: return SDLK_F4;
-    case 0x03: return SDLK_F5; case 0x0B: return SDLK_F6; case 0x83: return SDLK_F7; case 0x0A: return SDLK_F8;
-    case 0x01: return SDLK_F9; case 0x09: return SDLK_F10; case 0x78: return SDLK_F11; case 0x07: return SDLK_F12;
+    case usys::HID_KEY_F1: return SDLK_F1; case usys::HID_KEY_F2: return SDLK_F2; case usys::HID_KEY_F3: return SDLK_F3; case usys::HID_KEY_F4: return SDLK_F4;
+    case usys::HID_KEY_F5: return SDLK_F5; case usys::HID_KEY_F6: return SDLK_F6; case usys::HID_KEY_F7: return SDLK_F7; case usys::HID_KEY_F8: return SDLK_F8;
+    case usys::HID_KEY_F9: return SDLK_F9; case usys::HID_KEY_F10: return SDLK_F10; case usys::HID_KEY_F11: return SDLK_F11; case usys::HID_KEY_F12: return SDLK_F12;
     // arrows and the block above them
-    case kExt | 0x75: return SDLK_UP; case kExt | 0x72: return SDLK_DOWN;
-    case kExt | 0x6B: return SDLK_LEFT; case kExt | 0x74: return SDLK_RIGHT;
-    case kExt | 0x70: return SDLK_INSERT; case kExt | 0x71: return SDLK_DELETE;
-    case kExt | 0x6C: return SDLK_HOME; case kExt | 0x69: return SDLK_END;
-    case kExt | 0x7D: return SDLK_PAGEUP; case kExt | 0x7A: return SDLK_PAGEDOWN;
-    case kExt | 0x7C: return SDLK_PRINT;
+    case usys::HID_KEY_UP: return SDLK_UP; case usys::HID_KEY_DOWN: return SDLK_DOWN;
+    case usys::HID_KEY_LEFT: return SDLK_LEFT; case usys::HID_KEY_RIGHT: return SDLK_RIGHT;
+    case usys::HID_KEY_INSERT: return SDLK_INSERT; case usys::HID_KEY_DELETE: return SDLK_DELETE;
+    case usys::HID_KEY_HOME: return SDLK_HOME; case usys::HID_KEY_END: return SDLK_END;
+    case usys::HID_KEY_PAGEUP: return SDLK_PAGEUP; case usys::HID_KEY_PAGEDOWN: return SDLK_PAGEDOWN;
+    case usys::HID_KEY_PRINTSCREEN: return SDLK_PRINT;
     // the keypad
-    case 0x70: return SDLK_KP0; case 0x69: return SDLK_KP1; case 0x72: return SDLK_KP2; case 0x7A: return SDLK_KP3;
-    case 0x6B: return SDLK_KP4; case 0x73: return SDLK_KP5; case 0x74: return SDLK_KP6; case 0x6C: return SDLK_KP7;
-    case 0x75: return SDLK_KP8; case 0x7D: return SDLK_KP9; case 0x71: return SDLK_KP_PERIOD;
-    case 0x79: return SDLK_KP_PLUS; case 0x7B: return SDLK_KP_MINUS; case 0x7C: return SDLK_KP_MULTIPLY;
-    case kExt | 0x4A: return SDLK_KP_DIVIDE; case kExt | 0x5A: return SDLK_KP_ENTER;
-    case 0x77: return SDLK_NUMLOCK; case 0x7E: return SDLK_SCROLLOCK;
+    case usys::HID_KEY_KP_0: return SDLK_KP0; case usys::HID_KEY_KP_1: return SDLK_KP1; case usys::HID_KEY_KP_2: return SDLK_KP2; case usys::HID_KEY_KP_3: return SDLK_KP3;
+    case usys::HID_KEY_KP_4: return SDLK_KP4; case usys::HID_KEY_KP_5: return SDLK_KP5; case usys::HID_KEY_KP_6: return SDLK_KP6; case usys::HID_KEY_KP_7: return SDLK_KP7;
+    case usys::HID_KEY_KP_8: return SDLK_KP8; case usys::HID_KEY_KP_9: return SDLK_KP9; case usys::HID_KEY_KP_PERIOD: return SDLK_KP_PERIOD;
+    case usys::HID_KEY_KP_PLUS: return SDLK_KP_PLUS; case usys::HID_KEY_KP_MINUS: return SDLK_KP_MINUS; case usys::HID_KEY_KP_MULTIPLY: return SDLK_KP_MULTIPLY;
+    case usys::HID_KEY_KP_DIVIDE: return SDLK_KP_DIVIDE; case usys::HID_KEY_KP_ENTER: return SDLK_KP_ENTER;
+    case usys::HID_KEY_NUMLOCK: return SDLK_NUMLOCK; case usys::HID_KEY_SCROLLLOCK: return SDLK_SCROLLOCK;
     }
     return SDLK_UNKNOWN;
 }
@@ -245,7 +244,7 @@ void key(const usys::WmEvent &e)
         p.key = SDLK_PAUSE;
     else
     {
-        const u32 code = e.a & 0x1FFu;
+        const u32 code = usys::key_usage(e.a);
         p.key = sdl_key(code);
         if (!(e.y & KEY_REPEAT)) g_down[code] = down;
     }
@@ -258,7 +257,7 @@ void key(const usys::WmEvent &e)
 
 void release_all()
 {
-    for (u32 c = 0; c < 512; ++c)
+    for (u32 c = 0; c < 256; ++c)
         if (g_down[c])
         {
             g_down[c] = false;
