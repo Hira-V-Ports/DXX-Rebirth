@@ -33,7 +33,7 @@ SRCS    := $(filter-out $(D1X)/similar/main/kconfig.ui-table.cpp,$(shell find $(
 CSRCS   := $(wildcard ../physfs/*.c) sys_host.c $(ADL_CSRCS)
 DEFS    := -DHIRAV -DDXX_VERSION_SEQ=0,61,0 -DDXX_BUILD_DESCENT=1 -DNDEBUG -DRELEASE -D__STDC_FORMAT_MACROS -DDXX_USE_SHAREPATH=0
 INCS    := -I../hirav -I../hirav/sdl -I$(D1X)/common/include -I$(D1X)/common/main -I$(D1X) \
-           -I$(D1X)/d1x-rebirth/main -I../physfs -Igen -I../adlmidi/include
+           -I$(D1X)/d1x-rebirth/main -I../physfs -Igen -I../adlmidi/include -I../../../../payload
 CXXFLAGS := -U__APPLE__ -U__MACH__ -O2 -g -std=gnu++23 -funsigned-char -fno-exceptions -fno-rtti -w $(DEFS) $(ADL_DEFS) $(INCS)
 CFLAGS   := -O2 -g -std=gnu11 -DHIRAV -DPHYSFS_SUPPORTS_DEFAULT=0 -DPHYSFS_SUPPORTS_HOG=1 -I../physfs -I../hirav $(ADL_DEFS) -w
 
