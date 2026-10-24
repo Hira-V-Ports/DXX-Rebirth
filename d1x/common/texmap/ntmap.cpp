@@ -32,7 +32,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "render.h"
 #include "texmap.h"
 #if defined(HIRAV_FAST)
-#include "memword.hpp"     // payload/ (the builds give its folder)
+#include "memword.hpp"     // include/ (the builds give its folder)
 #endif
 #include "texmapl.h"
 #include "rle.h"

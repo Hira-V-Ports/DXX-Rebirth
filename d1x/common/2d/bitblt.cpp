@@ -28,7 +28,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <string.h>
 #include "u_mem.h"
 #if defined(HIRAV_FAST)
-#include "memword.hpp"     // payload/ (the builds give its folder)
+#include "memword.hpp"     // include/ (the builds give its folder)
 #if defined(__riscv_dsp)
 #pragma push_macro("RELEASE")
 #undef RELEASE

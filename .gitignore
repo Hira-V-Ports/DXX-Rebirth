@@ -1,4 +1,4 @@
-# Build products: the board build (payload/Makefile) and the host reference (host/Makefile)
+# Build products: the board build (software/Makefile) and the host reference (host/Makefile)
 /obj/
 /cross.log
 /host/obj-fast/

@@ -50,7 +50,7 @@
 #include "libu.hpp"
 #include "ucfg.hpp"
 #include "magnify.hpp"
-#include "umutex.hpp"                 // payload/ (the build gives -I.)
+#include "umutex.hpp"                 // include/ (the build gives -Iinclude)
 #include "ui/fit.hpp"
 #include "plat.h"
 #include "SDL.h"
