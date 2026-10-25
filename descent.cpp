@@ -13,7 +13,7 @@
 //   --frames N        the report, "descent: done", and out, after N pictures
 //   --seconds N       ...or after N seconds
 //   --1x .. --4x      the picture 1 to 4 times as big (the window manager's
-//                     magnify), over the scale setting -- user/magnify.hpp
+//                     magnify), over the scale setting -- apps/common/magnify.hpp
 //   --fixed-clock     the host's clock: 1/60 s a picture, and only what the
 //                     game sleeps besides
 //
@@ -30,9 +30,9 @@
 //
 // THE SETTINGS, /sd/config/Descent/app.cfg over app.base.cfg (ucfg):
 //
-//   data = /sd/descent/          where descent.hog is; one line a folder, in order
-//   scale = auto                 the picture 1 to 4 times as big (auto: 2); --1x .. --4x
-//                                win over it; either cut to what the screen holds
+//   data = /sd/data/assets/descent/  where descent.hog is; one line a folder, in order
+//   scale = auto                     the picture 1 to 4 times as big (auto: 2); --1x .. --4x
+//                                   win over it; either cut to what the screen holds
 //
 // THE PICTURE is palette indices (WM_INDEXED8), the game's 256 colours the
 // canvas palette's, in a canvas the picture's own size: bigger is the window
@@ -494,8 +494,8 @@ bool find_data(char *dir)
     };
     if (g_config.each("data", [&](const char *d, u32) { look(d); }) == 0)
     {
-        look("/sd/descent/");
-        look("/net/descent/");
+        look("/net/data/assets/descent/");
+        look("/sd/data/assets/descent/");
     }
     return found;
 }
@@ -847,7 +847,7 @@ int umain(const Args &args)
     static char data[kPath], prog[kPath];
     if (!find_data(data))
     {
-        say("no descent.hog in the settings' data folders (/sd/descent/, /net/descent/ by default)");
+        say("no descent.hog in the settings' data folders (/net/data/assets/descent/, /sd/data/assets/descent/ by default)");
         return 1;
     }
     // The game writes where its program is: tell it it is in our settings' folder.
