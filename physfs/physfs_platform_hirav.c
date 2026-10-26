@@ -3,7 +3,8 @@
  * the host reference alike (Hira-V; not part of PhysicsFS, but written
  * against its platform contract in physfs_internal.h, after
  * physfs_platform_posix.c). Files and directories are hirav/hv_sys.h's;
- * there is one thread, so a mutex is a counter; there are no CD-ROMs.
+ * only the game's thread uses PhysicsFS (the audio thread plays from memory),
+ * so a mutex is a no-op; there are no CD-ROMs.
  *
  * A handle is the descriptor plus one (so descriptor 0 is not NULL).
  */

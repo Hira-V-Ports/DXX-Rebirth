@@ -19,6 +19,9 @@
 #include <vector>
 #include "dxxsconf.h"
 #include <SDL.h>
+#if defined(HIRAV)
+#include "plat.h"
+#endif
 #include "d_uspan.h"
 #include "physfsrwops.h"
 
@@ -147,9 +150,10 @@ struct MVESTREAM
 	int mve_audio_buftail{};
 	int mve_audio_curbuf_curpos{};
 #if defined(HIRAV)
-	/* Hira-V: one thread -- the sound is mixed when the game presents or
-	 * sleeps, never under it -- so the lock has nothing to do. */
-	struct hirav_null_mutex { void lock() {} void unlock() {} } mve_audio_mutex;
+	/* Hira-V: no std::mutex. The ring is queued by the game's thread and
+	 * played by the sound service, on the audio thread too (plat.h), so the
+	 * lock is the platform's. */
+	struct hirav_mve_mutex { void lock() { plat_mve_lock(); } void unlock() { plat_mve_unlock(); } } mve_audio_mutex;
 #else
 	std::mutex mve_audio_mutex;
 #endif

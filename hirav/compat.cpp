@@ -23,8 +23,9 @@
 //     exceptions: a report and an exit).
 //   - stdio's file calls, which open nothing (libADLMIDI's adl_openFile;
 //     the game hands it songs in memory), and std::list's node links.
-//   - single-threaded __sync_*_and_fetch_4 (PhysicsFS counts references
-//     with them; the A25 has no atomics, and there is one thread).
+//   - plain __sync_*_and_fetch_4 (PhysicsFS counts references with them):
+//     only the game's thread uses PhysicsFS -- the audio thread plays from
+//     memory, and songs are read on the game's thread (music.cpp).
 //   - libgcc's conversions between double/float and 64-bit integers (its own
 //     read their constants absolutely).
 //
@@ -695,7 +696,7 @@ float __floatdisf(long long v)
 }
 
 /*
- *  one thread: the reference counts PhysicsFS keeps with __sync
+ *  the reference counts PhysicsFS keeps with __sync: the game's thread only
  */
 unsigned __sync_add_and_fetch_4(volatile void *p, unsigned v)
 {

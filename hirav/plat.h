@@ -72,6 +72,11 @@ void     plat_audio_close(void);
 void     plat_audio_lock(void);
 void     plat_audio_unlock(void);
 void     plat_audio_start(void (*service)(void));
+// The movie player's lock (libmve's mve_audio_mutex): its audio ring is filled by
+// the game's thread and emptied by `service`, which may be on the audio thread.
+// Taken inside the audio lock on that side, alone on the game's.
+void     plat_mve_lock(void);
+void     plat_mve_unlock(void);
 
 #ifdef __cplusplus
 }

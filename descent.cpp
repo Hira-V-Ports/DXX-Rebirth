@@ -30,7 +30,7 @@
 //
 // THE SETTINGS, /sd/config/Descent/app.cfg over app.base.cfg (ucfg):
 //
-//   data = /sd/data/assets/descent/  where descent.hog is; one line a folder, in order
+//   data = /net/data/assets/descent/ where descent.hog is; one line a folder, in order
 //   scale = auto                     the picture 1 to 4 times as big (auto: 2); --1x .. --4x
 //                                   win over it; either cut to what the screen holds
 //
@@ -825,6 +825,12 @@ void plat_audio_close(void)
 
 void plat_audio_lock(void) { g_audio_lock.lock(); }
 void plat_audio_unlock(void) { g_audio_lock.unlock(); }
+
+// libmve's ring of movie sound: queued by the game's thread, played by the
+// service on the audio thread (under g_audio_lock, then this; never the reverse).
+usys::Mutex g_mve_lock;
+void plat_mve_lock(void) { g_mve_lock.lock(); }
+void plat_mve_unlock(void) { g_mve_lock.unlock(); }
 
 void plat_audio_start(void (*service)(void))
 {

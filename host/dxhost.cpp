@@ -301,6 +301,8 @@ void plat_audio_close(void) { g_audio_rate = 0; }
 void plat_audio_lock(void) {}
 void plat_audio_unlock(void) {}
 void plat_audio_start(void (*)(void)) {}   // no thread: the reference's sound is on its clock
+void plat_mve_lock(void) {}
+void plat_mve_unlock(void) {}
 
 }  // extern "C"
 
