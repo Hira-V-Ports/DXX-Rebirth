@@ -7,7 +7,8 @@ played it.
 ```
 Descent                     the game, from the data in the settings' folders
 Descent -- ARGS...          ...with D1X's own arguments (Descent -- -help lists them)
-Descent --3x                the picture 1 to 4 times as big (--1x .. --4x; the scale setting, else 2x)
+Descent --res=640x480       the game drawn at that size (320x200 to 1280x960; kept in state.cfg)
+Descent --size=2:1          the window opened at that scale (--size=WxH, --size=I:O, --size=auto)
 ```
 
 ## Status
@@ -124,20 +125,24 @@ folder on the card.
 ```
 data = /net/data/assets/descent/   where descent.hog is; one line a folder, in order
 data = /sd/data/assets/descent/
-scale = auto                       the picture 1, 2, 3 or 4 times as big; auto: 2. --1x .. --4x win
 ```
 
-The scale is cut to the largest that fits the screen (`software/apps/common/magnify.hpp`).
-The window opens where it was last (`state.cfg`'s `main.x`/`main.y`, fitted to the screen),
-else centred.
+The window opens where it was last, at the size and resolution it last had (`state.cfg`'s
+`main.x`/`main.y`, `main.w`/`main.h` and `res`), else centred at the biggest whole scale that fits
+(2× at most).
 
 ## How it runs
 
-**The picture** is the game's 320×200 palette indices in a `WM_INDEXED8` window with three
-buffers, the game's 256 colours the canvas palette's (written only when the game's palette
-changes). Bigger is the window manager's magnify (the canvas's render size, `magnify.hpp`): the
-canvas stays the picture's size, so the game's 64,000 bytes are all that is ever copied, in one
-streamed `memcpy`. A resized window has the picture drawn at the largest whole scale that fits.
+**The picture** is the game's palette indices (320×200 by default) in a `WM_INDEXED8` canvas view
+with three buffers, the game's 256 colours the canvas palette's (written only when the game's
+palette changes); the canvas is the picture's size, so the game's 64,000 bytes are all that is ever
+copied, in one streamed `memcpy`. The window manager draws it at a SCALE (`software/apps/common/picture.hpp`):
+Ctrl+F11 / Ctrl+F12 step it (¼ to 4×, RENDER's magnify or minify -- magnified, a big window for
+little drawing; minified, smoothed), `--size` opens at one. A drag of the frame keeps the scale and
+asks the game for the resolution that fills the window (the client area over the scale; 320×200 to
+1280×960, the width a multiple of 4): the game takes it between frames while it is played (d1x
+`game.cpp` `hirav_res_poll`, as its resolution menu applies one; in a menu it waits), and the
+window is fitted round what it draws. The game's own resolution menu does the same.
 
 **The clock.** A present waits for a free buffer of three, so the game runs at the
 display's 60 frames a second at most (its VSync is on), and measures its own frame time.
@@ -175,7 +180,8 @@ picture:
 --frames N        the report, "descent: done", and out, after N pictures
 --seconds N       ...or after N seconds
 --fixed-clock     the host's clock: 1/60 s a picture, and only what the game sleeps besides
---1x .. --4x      the picture's size
+--res=WxH         the size the game draws
+--size=WxH, --size=I:O, --size=auto   the window's scale to open at
 ```
 
 Key names: `a`-`z`, `0`-`9`, `enter esc space tab bksp up down left right lctrl lshift lalt
@@ -224,5 +230,5 @@ The script that compares the two runs is not committed.
 the first speed work. **The 2D phase** (`a4392812`, 2026-10-19): the cached masked RLE
 blits. **The music** (`f4f21dd4`, 2026-10-19): each song's own banks and `.hmq`; the HOG
 first in the search path. **Magnify** (`a136aadc`, 2026-10-20): `--1x`..`--4x` by the window
-manager; the CPU's own 2x doubling and `--scale` gone. **Data folders** (`0204fd29`,
+manager; the CPU's own 2x doubling and `--scale` gone (2026-10-27: `picture.hpp`'s scale and `--res`). **Data folders** (`0204fd29`,
 2026-10-25): `/net/data/...` then `/sd/data/...` (from `/sd/descent/`, `/net/descent/`).

@@ -25,6 +25,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
  */
 
 #include <memory>
+#if defined(HIRAV)
+#include "plat.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -454,6 +457,17 @@ void ReadConfigFile(CCfg &CGameCfg, Cfg &GameCfg)
 		Game_screen_mode.width = CGameCfg.ResolutionX;
 		Game_screen_mode.height = CGameCfg.ResolutionY;
 	}
+#if defined(HIRAV)
+	{
+		/* Hira-V: --res=WxH, or the size it last drew (the app's state.cfg), wins */
+		int w, h;
+		if (plat_res(&w, &h))
+		{
+			Game_screen_mode.width = w;
+			Game_screen_mode.height = h;
+		}
+	}
+#endif
 }
 
 int WriteConfigFile(const CCfg &CGameCfg, const Cfg &GameCfg)

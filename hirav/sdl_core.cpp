@@ -287,11 +287,11 @@ SDL_Surface *SDL_SetVideoMode(int width, int height, int, Uint32 flags)
 	return s_screen;
 }
 
-// The game's own 320 x 200, and the sizes a 640-wide window holds.
+// The game's own 320 x 200 up to 1280 x 960, 4 pixels at a time across (the window shows any of
+// them at its scale: a drag of its frame asks for one, plat_res_wanted). The menu lists four.
 int SDL_VideoModeOK(int width, int height, int, Uint32)
 {
-	return (width == 320 && (height == 200 || height == 240)) ||
-		(width == 640 && (height == 400 || height == 480)) ? 8 : 0;
+	return width >= 320 && width <= 1280 && width % 4 == 0 && height >= 200 && height <= 960 ? 8 : 0;
 }
 
 SDL_Rect **SDL_ListModes(SDL_PixelFormat *, Uint32)

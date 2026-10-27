@@ -253,8 +253,14 @@ window_event_result event_send(const d_event &event)
 // Process the first event in queue, sending to the appropriate handler
 // This is the new object-oriented system
 // Uses the old system for now, but this may change
+#if defined(HIRAV)
+extern "C" void hirav_res_poll(void);	/* game.cpp: a resolution the window asked for */
+#endif
 window_event_result event_process(void)
 {
+#if defined(HIRAV)
+	hirav_res_poll();
+#endif
 	window *wind = window_get_front();
 	window_event_result highest_result;
 

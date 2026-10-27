@@ -12,8 +12,12 @@
 //                     @FILE: the script from that file
 //   --frames N        the report, "descent: done", and out, after N pictures
 //   --seconds N       ...or after N seconds
-//   --1x .. --4x      the picture 1 to 4 times as big (the window manager's
-//                     magnify), over the scale setting -- apps/common/magnify.hpp
+//   --res=WxH         the size the game draws: 320x200 up to 1280x960, the width
+//                     a multiple of 4 (its menu changes it, and a drag of the window's
+//                     frame asks for the window's size; kept in state.cfg)
+//   --size=WxH, --size=I:O, --size=auto
+//                     the window's size to open at, instead of the last one --
+//                     apps/common/picture.hpp (Ctrl+F11 / Ctrl+F12 step it)
 //   --fixed-clock     the host's clock: 1/60 s a picture, and only what the
 //                     game sleeps besides
 //
@@ -31,13 +35,17 @@
 // THE SETTINGS, /sd/config/Descent/app.cfg over app.base.cfg (ucfg):
 //
 //   data = /net/data/assets/descent/ where descent.hog is; one line a folder, in order
-//   scale = auto                     the picture 1 to 4 times as big (auto: 2); --1x .. --4x
-//                                   win over it; either cut to what the screen holds
 //
 // THE PICTURE is palette indices (WM_INDEXED8), the game's 256 colours the
-// canvas palette's, in a canvas the picture's own size: bigger is the window
-// manager's magnify (its render size, magnify.hpp -- the GPU draws each pixel N x N), so the
-// game's 64,000 bytes are all that is ever copied.
+// canvas palette's, in a canvas view the picture's own size, drawn by the window
+// manager at the window's size (apps/common/picture.hpp: any drag, the window
+// shrunk round the picture on release; Ctrl+F11 / Ctrl+F12 the next whole size,
+// RENDER's magnify or minify) -- so the game's 64,000 bytes are all that is ever
+// copied. The game's own resolution (--res, its menu) is the texture, shown at the
+// scale the steps (or --size) set: a drag of the frame keeps that scale and asks the
+// game for the resolution that fills the window (between its frames, while it is
+// played), and the window is fitted round what it draws. Magnified: a big window for
+// little drawing; minified: smoothed.
 //
 // THE CLOCK. A present waits for a free buffer of three, so the game runs at
 // the display's 60 frames a second at most (its VSync setting is on), and
@@ -49,7 +57,7 @@
 // game loads), to keep the ring a few display frames ahead.
 #include "libu.hpp"
 #include "ucfg.hpp"
-#include "magnify.hpp"
+#include "picture.hpp"
 #include "umutex.hpp"                 // include/ (the build gives -Iinclude)
 #include "ui/fit.hpp"
 #include "plat.h"
@@ -86,13 +94,13 @@ i32  g_win = -1;
 u8*  g_canvas = nullptr;
 u32  g_stride = 0;
 u32  g_cw = 0, g_ch = 0;
-u32  g_canvas_id = 0;
+usys::uaddr_t g_canvas_id = 0;            // the canvas view's texture: what a present names
+picture::Window g_pic;                    // the window: the picture's view and its size
 u32* g_palette = nullptr;                 // the canvas's (the GPU's) 256 entries
 i32  g_shown = -1;
 u32  g_queue[kBuffers] = {};
 u32  g_queued = 0;
-u32  g_scale = 1;                         // the window's magnify, 1..4 (the canvas is 1:1)
-const Args *g_args = nullptr;             // umain's: the --Nx options
+const Args *g_args = nullptr;             // umain's: --size, --res
 i32  g_gw = 0, g_gh = 0;                  // the game's picture
 i32  g_ox = 0, g_oy = 0;                  // where it is in the client
 char g_title[usys::kTitleMax] = "Descent";
@@ -237,6 +245,7 @@ int sdl_key(u32 code)
 
 void key(const usys::WmEvent &e)
 {
+    if (g_pic.key(e)) return;                         // Ctrl+F11 / Ctrl+F12: the next whole size (picture.hpp)
     using namespace usys;
     plat_event p{};
     const bool down = e.y & KEY_PRESSED;
@@ -271,8 +280,10 @@ void release_all()
 // The pointer, in the game's picture.
 void pointer(const usys::WmEvent &e)
 {
-    // the client area's coordinates: g_scale to a canvas pixel
-    const i32 x = e.x / i32(g_scale) - g_ox, y = e.y / i32(g_scale) - g_oy;
+    // the client area's coordinates to the canvas's (wm_map: the view's place and size)
+    usys::WmPoint m{};
+    wm_map(g_win, 0, e.x, e.y, &m);
+    const i32 x = m.tx - g_ox, y = m.ty - g_oy;
     plat_event p{};
     p.x = x;
     p.y = y;
@@ -296,11 +307,6 @@ void pointer(const usys::WmEvent &e)
     post(p);
 }
 
-// A resize: the picture drawn at the largest whole scale that fits the window (magnify.hpp);
-// the canvas -- the machine's picture, its size -- is untouched.
-void resized(const usys::WmEvent& e) {
-    g_scale = magnify::fit(g_win, g_cw, g_ch, e.x, e.y);
-}
 
 void events(bool block)
 {
@@ -317,7 +323,7 @@ void events(bool block)
             case usys::WM_EV_KEY: key(e); break;
             case usys::WM_EV_MOVE: case usys::WM_EV_DOWN: case usys::WM_EV_UP: pointer(e); break;
             case usys::WM_EV_SHOWN: on_shown(u32(e.x)); break;
-            case usys::WM_EV_RESIZED: resized(e); break;
+            case usys::WM_EV_RESIZED: g_pic.resized(e); break;
             case usys::WM_EV_CLOSE:
                 // the close box ends it at once (the game's own Quit asks first;
                 // its settings and pilot are saved as they change)
@@ -334,8 +340,8 @@ void events(bool block)
 // ---------------------------------------------------------------------------
 //  The picture
 // ---------------------------------------------------------------------------
-// The game's picture into the canvas -- always 1:1: a bigger picture is the
-// window manager's magnify (the GPU sends each canvas row N times). Both are
+// The game's picture into the canvas -- always 1:1: the window manager draws it
+// at the window's size (RENDER's magnify or minify across). Both are
 // DDR; the game's rows are 320 bytes, 32-byte aligned (hirav/sdl_core.cpp),
 // and a canvas row's stride is a multiple of 32, so in a window the picture's
 // size the two are the same contiguous 64,000 bytes: one memcpy, which
@@ -360,48 +366,36 @@ AudioBuf *g_abuf = nullptr;
 i32 g_stream = -1;
 u32 g_per = 800;                          // frames a display frame
 
+// A canvas view w x h for the game's picture (the window's view 0, a new texture replacing any
+// before it), its buffers black.
+bool make_canvas(i32 w, i32 h)
+{
+    usys::WmCanvas cq{};
+    cq.w = u32(w); cq.h = u32(h); cq.flags = usys::WM_INDEXED8; cq.buffers = kBuffers;
+    if (!g_pic.canvas(cq, "descent")) return false;
+    g_canvas = reinterpret_cast<u8 *>(uintptr_t(cq.canvas));
+    g_canvas_id = cq.canvas;
+    g_stride = cq.stride;
+    g_cw = u32(w);
+    g_ch = u32(h);
+    g_palette = reinterpret_cast<u32 *>(uintptr_t(cq.palette));
+    for (u32 i = 0; i < 256; ++i) g_palette[i] = 0xFF000000u;
+    g_queued = 0;
+    g_shown = -1;
+    return true;
+}
+
 bool open_window(i32 w, i32 h)
 {
     usys::WmCreate req{};
-    usys::WmGeometry geo{};
-    const bool have_geo = wm_geometry(-1, &geo) == 0;
-    // How big: --1x .. --4x, else the setting (auto: 2), cut to what fits
-    char scale[8] = "auto";
-    g_config.get("scale", scale, sizeof scale);
-    const u32 preferred = scale[0] >= '1' && scale[0] <= '4' ? u32(scale[0] - '0') : 2u;
-    g_scale = magnify::choose(*g_args, u32(w), u32(h), preferred, have_geo ? &geo : nullptr);
-    req.w = u32(w);
-    req.h = u32(h);
-    req.bg = 0xFF000000u;
-    req.flags = usys::WM_INDEXED8;
-    req.buffers = kBuffers;
-    if (have_geo)
-    {
-        // placed by its magnified size; the canvas stays w x h
-        ui::fit::Place p{-1, -1, i32(req.w * g_scale), i32(req.h * g_scale)};
-        g_state->get("main.x", p.x);
-        g_state->get("main.y", p.y);
-        if (p.x < 0 && p.y < 0)
-        {
-            p.x = (geo.screen_w - (p.w + geo.left + geo.right)) / 2;
-            p.y = (geo.screen_h - (p.h + geo.top + geo.bottom)) / 2;
-        }
-        p = ui::fit::window(p, ui::fit::Screen{geo.screen_w, geo.screen_h, geo.left, geo.top, geo.right, geo.bottom});
-        req.x = p.x; req.y = p.y;
-    }
-    else
-        req.flags |= usys::WM_PLACE_AUTO;
-    magnify::apply(req, g_scale);
-    g_win = wm_create(&req);
-    if (g_win < 0) { Line().s("descent: no window: ").d(g_win).out(); return false; }
-    g_canvas = reinterpret_cast<u8 *>(uintptr_t(req.canvas));
-    g_stride = req.stride;
-    g_cw = req.w;
-    g_ch = req.h;
-    g_palette = reinterpret_cast<u32 *>(uintptr_t(req.palette));
-    for (u32 i = 0; i < 256; ++i) g_palette[i] = 0xFF000000u;
+    req.bg = 0xFF000000u;                                           // the filler round the picture while it is resized
+    g_pic.game = true;                                              // a drag asks for another resolution
+    if (!g_pic.open(req, u32(w), u32(h), *g_state, *g_args, "descent")) return false;
+    g_win = g_pic.win;
+    if (!make_canvas(w, h)) return false;
     wm_title(g_win, ustr(g_title));
     layout();
+    wm_present(g_win);                                              // the window shown
     // What a picture's copy costs here: 32 KiB heap to heap, then heap to the
     // canvas (the window manager's memory), the best of four of each.
     {
@@ -441,12 +435,14 @@ void close_all()
     }
     if (g_win >= 0)
     {
-        usys::WmGeometry geo{};
-        if (wm_geometry(g_win, &geo) == 0 && g_state)
+        if (g_state)
         {
-            g_state->set("main.x", geo.x);
-            g_state->set("main.y", geo.y);
-            g_state->save();
+            char r[24];                                // the size the game drew, for next time
+            u32 n = 0;
+            auto num = [&](u32 v) { char t[10]; u32 k = 0; do t[k++] = char('0' + v % 10u); while (v /= 10u); while (k) r[n++] = t[--k]; };
+            num(u32(g_gw)); r[n++] = 'x'; num(u32(g_gh)); r[n] = 0;
+            g_state->set("res", r);
+            g_pic.save(*g_state);                      // where it was and how big
         }
         wm_destroy(g_win);
         g_win = -1;
@@ -624,8 +620,47 @@ int plat_video_open(int w, int h)
     g_gw = w;
     g_gh = h;
     if (g_win < 0) return open_window(w, h) ? 0 : -1;
+    if (u32(w) != g_cw || u32(h) != g_ch)
+    {
+        // another resolution (the game's menu, or a drag's): a texture its size, shown at the
+        // same scale
+        if (!make_canvas(w, h)) return -1;
+        g_pic.rescale(u32(w), u32(h));
+    }
     layout();
     return 0;
+}
+
+// --res=WxH, else the size it last drew (state.cfg's res): the game's resolution, over its own
+// settings' (d1x config.cpp) -- if the game can draw it (hirav/sdl_core.cpp's modes).
+// A drag's resolution (picture.hpp: the client area over the scale, the window kept at its
+// scale), made one the game draws -- 4 pixels at a time across, 320 x 200 to 1280 x 960 --
+// for the game to take between frames (d1x game.cpp hirav_res_poll); whatever it takes comes
+// back as plat_video_open's, shown at the same scale.
+int plat_res_wanted(int *w, int *h)
+{
+    u32 rw, rh;
+    if (!g_pic.wanted(rw, rh)) return 0;
+    rw = rw < 320u ? 320u : rw > 1280u ? 1280u : rw & ~3u;
+    rh = rh < 200u ? 200u : rh > 960u ? 960u : rh;
+    if (i32(rw) == g_gw && i32(rh) == g_gh) return 0;
+    *w = i32(rw);
+    *h = i32(rh);
+    return 1;
+}
+
+int plat_res(int *w, int *h)
+{
+    i32 rw = 0, rh = 0;
+    if (!g_args || !picture::res(*g_args, g_state, rw, rh, "descent")) return 0;
+    if (!SDL_VideoModeOK(rw, rh, 8, 0))
+    {
+        Line().s("descent: --res: 320x200 to 1280x960, the width a multiple of 4, not ").d(u32(rw)).c('x').d(u32(rh)).out();
+        return 0;
+    }
+    *w = rw;
+    *h = rh;
+    return 1;
 }
 
 void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int palette_changed)
@@ -877,7 +912,7 @@ int umain(const Args &args)
             if (word[0] == '-' && word[1] == '-' && !word[2]) pass = true;
             else if (!strcmp(word, "--input")) next(script, sizeof script);
             else if (!strcmp(word, "--fixed-clock")) g_fixed = true;
-            else if (magnify::is_option(args[a])) {}          // open_window's
+            else if (picture::is_option(args[a])) {}          // open_window's, plat_res's
             else if (!strcmp(word, "--frames") || !strcmp(word, "--seconds"))
             {
                 char n[16] = {};
@@ -885,7 +920,7 @@ int umain(const Args &args)
                 u32 &v = word[2] == 'f' ? g_stop_after : g_stop_seconds;
                 for (const char *d = n; *d >= '0' && *d <= '9'; ++d) v = v * 10 + u32(*d - '0');
             }
-            else { Line().s("descent: what is ").s(word).s("? (--input SCRIPT, --frames N, --seconds N, --1x..--4x, --fixed-clock, -- D1X's own)").out(); return 2; }
+            else { Line().s("descent: what is ").s(word).s("? (--input SCRIPT, --frames N, --seconds N, --size=..., --res=WxH, --fixed-clock, -- D1X's own)").out(); return 2; }
             continue;
         }
         cat(words[argc], kPath, word);

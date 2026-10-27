@@ -32,6 +32,8 @@ extern uint64_t hirav_phase_us[HIRAV_PHASES];
 // returns when the picture is taken (on Hira-V: when a buffer is free, so a
 // present paces the game to the display).
 int  plat_video_open(int w, int h);
+int  plat_res(int *w, int *h);         // the size asked for (--res, the last one): nonzero if one
+int  plat_res_wanted(int *w, int *h);  // ...by a drag of the window's frame since (once): nonzero if one
 void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int palette_changed);
 void plat_title(const char *title);
 void plat_cursor(int show);

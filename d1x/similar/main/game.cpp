@@ -2586,3 +2586,38 @@ void flickering_light_write(const flickering_light &fl, PHYSFS_File *fp)
 
 }
 #endif
+
+#if defined(HIRAV)
+#include "plat.h"
+/* Hira-V: a resolution the window asked for (its frame dragged, the scale kept: plat_res_wanted),
+ * taken between frames, in play or in a menu -- as the resolution menu applies one
+ * (screen_resolution_menu::apply_resolution). A movie keeps it waiting. */
+extern "C" void hirav_res_poll(void)
+{
+	using namespace dsx;
+	int w, h;
+	if ((Screen_mode != SCREEN_GAME && Screen_mode != SCREEN_MENU) || !plat_res_wanted(&w, &h))
+		return;
+	const screen_mode m{static_cast<uint16_t>(w), static_cast<uint16_t>(h)};
+	if (m == Game_screen_mode)
+		return;
+	const screen_mode was = Game_screen_mode;
+	Game_screen_mode = m;
+	if (Screen_mode == SCREEN_MENU)
+	{
+		newmenu_free_background();
+		set_screen_mode(SCREEN_MENU);	/* gr_set_mode(Game_screen_mode) */
+	}
+	else if (gr_set_mode(m))
+	{
+		Game_screen_mode = was;
+		return;
+	}
+	if (const auto g = Game_wind)		/* its canvas aligned to the new resolution */
+	{
+		g->send_event(d_event{event_type::window_deactivated});
+		g->send_event(d_event{event_type::window_activated});
+	}
+	game_init_render_sub_buffers(*grd_curcanv, 0, 0, w, h);
+}
+#endif
