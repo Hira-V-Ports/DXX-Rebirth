@@ -315,10 +315,26 @@ static void ntmap_scanline_lighted(const grs_bitmap &srcb, int y, fix xleft, fix
 
 	switch (Lighting_enabled) {
 		case 0:
+#if defined(HIRAV)
+			/* Hira-V: a span starting left of the window is clipped on every row, not only
+			 * the first (upstream's 1999 fix): at x -1 it wrote the byte before the row --
+			 * the row above's last pixel (the picture's right column showed its left edge).
+			 * Its texture, depth and light moved on by the pixels cut, so nothing shifts. */
+			if (fx_xleft < Window_clip_left)
+			{
+				const int cut = Window_clip_left - fx_xleft;
+				fx_u += fx_du_dx * cut;
+				fx_v += fx_dv_dx * cut;
+				fx_z += fx_dz_dx * cut;
+				fx_l += fx_dl_dx * cut;
+				fx_xleft = Window_clip_left;
+			}
+#else
 			//added 05/17/99 Matt Mueller - prevent writing before the buffer
             if ((fx_y == 0) && (fx_xleft < 0))
 				fx_xleft = 0;
 			//end addition -MM
+#endif
 			if (fx_xright > Window_clip_right)
 				fx_xright = Window_clip_right;
 			
@@ -342,10 +358,26 @@ static void ntmap_scanline_lighted(const grs_bitmap &srcb, int y, fix xleft, fix
 			else if (lleft + mul_thing > (NUM_LIGHTING_LEVELS*F1_0-F1_0/2))
 				fx_dl_dx -= 12;
 
+#if defined(HIRAV)
+			/* Hira-V: a span starting left of the window is clipped on every row, not only
+			 * the first (upstream's 1999 fix): at x -1 it wrote the byte before the row --
+			 * the row above's last pixel (the picture's right column showed its left edge).
+			 * Its texture, depth and light moved on by the pixels cut, so nothing shifts. */
+			if (fx_xleft < Window_clip_left)
+			{
+				const int cut = Window_clip_left - fx_xleft;
+				fx_u += fx_du_dx * cut;
+				fx_v += fx_dv_dx * cut;
+				fx_z += fx_dz_dx * cut;
+				fx_l += fx_dl_dx * cut;
+				fx_xleft = Window_clip_left;
+			}
+#else
 			//added 05/17/99 Matt Mueller - prevent writing before the buffer
             if ((fx_y == 0) && (fx_xleft < 0))
 				fx_xleft = 0;
 			//end addition -MM
+#endif
 			if (fx_xright > Window_clip_right)
 				fx_xright = Window_clip_right;
 

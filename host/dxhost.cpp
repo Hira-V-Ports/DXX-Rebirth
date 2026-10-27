@@ -226,6 +226,10 @@ void plat_delay_ms(uint32_t ms)
 	}
 }
 
+// No window to drag and no --res here: the game's own resolution (descent.cfg) stands.
+int plat_res(int *, int *) { return 0; }
+int plat_res_wanted(int *, int *) { return 0; }
+
 int plat_video_open(int w, int h)
 {
 	g_w = w;
