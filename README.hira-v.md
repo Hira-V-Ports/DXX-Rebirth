@@ -135,9 +135,9 @@ else centred.
 
 **The picture** is the game's 320×200 palette indices in a `WM_INDEXED8` window with three
 buffers, the game's 256 colours the canvas palette's (written only when the game's palette
-changes). Bigger is the window manager's magnify (`WM_MAGNIFY`): the canvas stays the
-picture's size, so the game's 64,000 bytes are all that is ever copied, in one streamed
-`memcpy`. A resized window keeps the picture at its size, centred.
+changes). Bigger is the window manager's magnify (the canvas's render size, `magnify.hpp`): the
+canvas stays the picture's size, so the game's 64,000 bytes are all that is ever copied, in one
+streamed `memcpy`. A resized window has the picture drawn at the largest whole scale that fits.
 
 **The clock.** A present waits for a free buffer of three, so the game runs at the
 display's 60 frames a second at most (its VSync is on), and measures its own frame time.

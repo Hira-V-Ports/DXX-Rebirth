@@ -36,7 +36,7 @@
 //
 // THE PICTURE is palette indices (WM_INDEXED8), the game's 256 colours the
 // canvas palette's, in a canvas the picture's own size: bigger is the window
-// manager's magnify (WM_MAGNIFY -- the GPU draws each pixel N x N), so the
+// manager's magnify (its render size, magnify.hpp -- the GPU draws each pixel N x N), so the
 // game's 64,000 bytes are all that is ever copied.
 //
 // THE CLOCK. A present waits for a free buffer of three, so the game runs at
@@ -296,16 +296,10 @@ void pointer(const usys::WmEvent &e)
     post(p);
 }
 
-void resized(const usys::WmEvent &e)
-{
-    g_canvas = reinterpret_cast<u8 *>(uintptr_t(e.a));
-    g_canvas_id = e.a;
-    g_stride = e.b & ~usys::WM_RESIZE_DONE;
-    g_cw = u32(e.x);
-    g_ch = u32(e.y);
-    layout();
-    g_queued = 0;
-    g_shown = -1;
+// A resize: the picture drawn at the largest whole scale that fits the window (magnify.hpp);
+// the canvas -- the machine's picture, its size -- is untouched.
+void resized(const usys::WmEvent& e) {
+    g_scale = magnify::fit(g_win, g_cw, g_ch, e.x, e.y);
 }
 
 void events(bool block)
@@ -379,7 +373,7 @@ bool open_window(i32 w, i32 h)
     req.w = u32(w);
     req.h = u32(h);
     req.bg = 0xFF000000u;
-    req.flags = usys::WM_INDEXED8 | magnify::flag(g_scale);
+    req.flags = usys::WM_INDEXED8;
     req.buffers = kBuffers;
     if (have_geo)
     {
@@ -397,6 +391,7 @@ bool open_window(i32 w, i32 h)
     }
     else
         req.flags |= usys::WM_PLACE_AUTO;
+    magnify::apply(req, g_scale);
     g_win = wm_create(&req);
     if (g_win < 0) { Line().s("descent: no window: ").d(g_win).out(); return false; }
     g_canvas = reinterpret_cast<u8 *>(uintptr_t(req.canvas));
