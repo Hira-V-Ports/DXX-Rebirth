@@ -47,9 +47,12 @@
 // played), and the window is fitted round what it draws. Magnified: a big window for
 // little drawing; minified: smoothed.
 //
-// THE CLOCK. A present waits for a free buffer of three, so the game runs at
-// the display's 60 frames a second at most (its VSync setting is on), and
-// measures its own frame time.
+// THE CLOCK. The present paces the game (apps/common/pacer.hpp; its own cap is
+// off, its VSync setting on): the next picture is begun as late as it can be and
+// still be ready for the window manager's next take, so the game runs at the
+// display's 60 frames a second at most, with the freshest input; a picture that
+// takes a display frame or more is begun at once. The game measures its own
+// frame time.
 //
 // THE SOUND: the game's mixer (48 kHz stereo, hirav's in digi_audio.cpp) and
 // the music are run whenever the game presents, sleeps or looks for events,
@@ -58,6 +61,7 @@
 #include "libu.hpp"
 #include "ucfg.hpp"
 #include "picture.hpp"
+#include "pacer.hpp"
 #include "umutex.hpp"                 // include/ (the build gives -Iinclude)
 #include "ui/fit.hpp"
 #include "plat.h"
@@ -79,7 +83,7 @@ namespace {
 
 using i16 = int16_t;
 
-constexpr u32 kBuffers = 3;
+constexpr u32 kBuffers = pacer::Frames::kBuffers;
 constexpr u32 kRing = 4096;               // frames (left/right pairs): 5 display frames
 constexpr u32 kAhead = 3;                 // display frames of sound kept in the ring
 constexpr u32 kPath = 256;
@@ -97,9 +101,7 @@ u32  g_cw = 0, g_ch = 0;
 usys::uaddr_t g_canvas_id = 0;            // the canvas view's texture: what a present names
 picture::Window g_pic;                    // the window: the picture's view and its size
 u32* g_palette = nullptr;                 // the canvas's (the GPU's) 256 entries
-i32  g_shown = -1;
-u32  g_queue[kBuffers] = {};
-u32  g_queued = 0;
+pacer::Frames g_frames;                   // its buffers and the pace (apps/common/pacer.hpp)
 const Args *g_args = nullptr;             // umain's: --size, --res
 i32  g_gw = 0, g_gh = 0;                  // the game's picture
 i32  g_ox = 0, g_oy = 0;                  // where it is in the client
@@ -108,8 +110,8 @@ ucfg::Cfg g_config;
 ucfg::State *g_state = nullptr;
 
 // Measured: the game's own time a picture (from the last present's return to
-// this one's call), the copy into the canvas, and the waits for a buffer.
-u32 g_presents = 0, g_waits = 0;
+// this one's call), the copy into the canvas, and the waits for the display.
+u32 g_presents = 0;
 u64 g_copy_us = 0;
 Clock g_returned{};                       // when the last present returned
 u64 g_game_us = 0, g_span_game_us = 0;
@@ -143,31 +145,6 @@ u32 seconds_since(const Clock &t)
 {
     const Clock now = clock();
     return t.per_us ? u32((now.ticks - t.ticks) / t.per_us / 1000000u) : 0u;
-}
-
-bool busy(u32 b)
-{
-    if (i32(b) == g_shown) return true;
-    for (u32 i = 0; i < g_queued; ++i) if (g_queue[i] == b) return true;
-    return false;
-}
-
-u32 free_buffer()
-{
-    if (g_queued >= kBuffers - 1) return kBuffers;
-    u32 b = 0;
-    while (b < kBuffers && busy(b)) ++b;
-    return b;
-}
-
-void on_shown(u32 b)
-{
-    u32 k = 0;
-    while (k < g_queued && g_queue[k] != b) ++k;
-    if (k == g_queued) return;
-    for (u32 j = k + 1; j < g_queued; ++j) g_queue[j - k - 1] = g_queue[j];
-    g_queued -= k + 1;
-    g_shown = i32(b);
 }
 
 void layout()
@@ -322,7 +299,8 @@ void events(bool block)
             {
             case usys::WM_EV_KEY: key(e); break;
             case usys::WM_EV_MOVE: case usys::WM_EV_DOWN: case usys::WM_EV_UP: pointer(e); break;
-            case usys::WM_EV_SHOWN: on_shown(u32(e.x)); break;
+            case usys::WM_EV_SHOWN: g_frames.on_shown(u32(e.x)); break;
+            case usys::WM_EV_FRAME: g_frames.on_frame(u32(e.x), e.b); break;
             case usys::WM_EV_RESIZED: g_pic.resized(e); break;
             case usys::WM_EV_CLOSE:
                 // the close box ends it at once (the game's own Quit asks first;
@@ -380,8 +358,7 @@ bool make_canvas(i32 w, i32 h)
     g_ch = u32(h);
     g_palette = reinterpret_cast<u32 *>(uintptr_t(cq.palette));
     for (u32 i = 0; i < 256; ++i) g_palette[i] = 0xFF000000u;
-    g_queued = 0;
-    g_shown = -1;
+    g_frames.reset();
     return true;
 }
 
@@ -389,6 +366,7 @@ bool open_window(i32 w, i32 h)
 {
     usys::WmCreate req{};
     req.bg = 0xFF000000u;                                           // the filler round the picture while it is resized
+    req.flags = usys::WM_FRAME_EVENTS;                              // the pace's (pacer.hpp)
     g_pic.game = true;                                              // a drag asks for another resolution
     if (!g_pic.open(req, u32(w), u32(h), *g_state, *g_args, "descent")) return false;
     g_win = g_pic.win;
@@ -453,7 +431,8 @@ void close_all()
               .s(" copy ").d(u32(g_level_us[HIRAV_PHASES] / n)).s(" us").out();
     if (g_presents)
         Line().s("descent: ").d(g_presents).s(" pictures, the game ").d(u32(g_game_us / g_presents))
-              .s(" us each, the copy ").d(u32(g_copy_us / g_presents)).s(" us, ").d(g_waits).s(" waits for a buffer").out();
+              .s(" us each, the copy ").d(u32(g_copy_us / g_presents)).s(" us, ").d(g_frames.waits).s(" waits for the display, ")
+              .d(g_frames.replaced).s(" replaced unseen, ").d(g_frames.late_count).s(" late").out();
 }
 
 // ---------------------------------------------------------------------------
@@ -674,16 +653,9 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
         g_span_game_us += game;
         if (game > g_span_max_us) g_span_max_us = game;
     }
-    events(false);
-    u32 b;
-    const Clock w0 = clock();
-    while ((b = free_buffer()) == kBuffers)
-    {
-        ++g_waits;
-        events(true);
-        if (g_win < 0) return;
-    }
-    g_span_wait_us += us_between(w0, clock());
+    events(false);                                                  // the latest take (WM_EV_FRAME) before the pace's sum
+    const u32 b = g_frames.free_buffer();
+    if (b == kBuffers) return;                                      // (cannot be: pacer.hpp)
     const Clock t0 = clock();
     u8 *const base = g_canvas + b * g_stride * g_ch + u32(g_oy) * g_stride + u32(g_ox);
     const i32 rows = g_gh <= i32(g_ch) ? g_gh : i32(g_ch);
@@ -698,8 +670,7 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
     const u32 copy = us_between(t0, clock());
     g_copy_us += copy;
     g_span_copy_us += copy;
-    if (wm_present(g_win, b, g_canvas_id) == 0)
-        g_queue[g_queued++] = b;
+    g_frames.present(g_win, b, g_canvas_id);
     ++g_presents;
     if (hirav_phase_us[HIRAV_PHASE_3D] != g_phase_seen[HIRAV_PHASE_3D])
     {
@@ -715,7 +686,7 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
     if (span >= 5000000u)
     {
         Line().s("descent: ").d(g_span_pictures).s(" pictures in ").d(span / 1000u).s(" ms: the game ")
-              .d(u32(g_span_game_us / g_span_pictures)).s(" us a picture (max ").d(g_span_max_us).s("), waits for a buffer ")
+              .d(u32(g_span_game_us / g_span_pictures)).s(" us a picture (max ").d(g_span_max_us).s("), waits for the display ")
               .d(u32(g_span_wait_us / 1000u)).s(" ms, sleeps ").d(g_span_sleeps).s(" for ").d(u32(g_span_sleep_us / 1000u))
               .s(" ms").out();
         const u32 n = g_span_pictures;
@@ -744,6 +715,10 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
         say("done");
         exit(0);
     }
+    // the next picture: begun as late as it can be and be ready for its take (pacer.hpp)
+    const u64 waited = g_frames.wait_us;
+    g_frames.pace();
+    g_span_wait_us += g_frames.wait_us - waited;
     g_returned = clock();
 }
 
