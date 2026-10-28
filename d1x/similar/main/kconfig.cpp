@@ -1688,7 +1688,7 @@ static void hirav_read_controls(control_info &Controls, const fix frametime, hir
 {
 	using S = control_info::state_controls_t;
 	struct button { uint8_t S::*p; bool count; };
-	static constexpr button buttons[PLAT_CTL_BUTTONS] = {
+	static constexpr button buttons[PLAT_CTL_WEAPON_1] = {
 		{&S::key_pitch_forward, false}, {&S::key_pitch_backward, false}, {&S::key_heading_left, false}, {&S::key_heading_right, false},
 		{&S::slide_on, false}, {&S::key_slide_left, false}, {&S::key_slide_right, false}, {&S::key_slide_up, false}, {&S::key_slide_down, false},
 		{&S::bank_on, false}, {&S::key_bank_left, false}, {&S::key_bank_right, false},
@@ -1696,6 +1696,7 @@ static void hirav_read_controls(control_info &Controls, const fix frametime, hir
 		{&S::drop_bomb, true}, {&S::rear_view, false}, {&S::cruise_plus, false}, {&S::cruise_minus, false}, {&S::cruise_off, true},
 		{&S::automap, false}, {&S::cycle_primary, true}, {&S::cycle_secondary, true},
 	};
+	static_assert(PLAT_CTL_WEAPON_1 == 25, "a state for each button before the weapons");
 	static uint8_t was[PLAT_CTL_BUTTONS];
 	plat_controls_begin();
 	for (unsigned i = 0; i < PLAT_CTL_BUTTONS; ++i)
@@ -1704,6 +1705,12 @@ static void hirav_read_controls(control_info &Controls, const fix frametime, hir
 		if (now == was[i])
 			continue;
 		was[i] = now;
+		if (i >= PLAT_CTL_WEAPON_1)
+		{
+			if (now)	/* a weapon chosen, as its key did (1-5 primary, 6-0 secondary) */
+				Controls.state.select_weapon = uint8_t(i - PLAT_CTL_WEAPON_1 + 1);
+			continue;
+		}
 		uint8_t &v = Controls.state.*buttons[i].p;
 		if (buttons[i].count)
 			v += now;
@@ -1754,6 +1761,7 @@ void kconfig_read_controls(control_info &Controls, const d_event &event, int aut
 							input_button_matched(Controls, kc, event.type == event_type::key_command);
 					}
 #endif
+#if !defined(HIRAV)	/* the weapon keys are the system's game controls too */
 			if (!automap_flag && event.type == event_type::key_command)
 				for (uint_fast32_t i = 0, j = 0; i < 28; i += 3, j++)
 					if (kcm_rebirth[i].value == key)
@@ -1761,6 +1769,7 @@ void kconfig_read_controls(control_info &Controls, const d_event &event, int aut
 						Controls.state.select_weapon = j+1;
 						break;
 					}
+#endif
 				}
 			}
 			break;

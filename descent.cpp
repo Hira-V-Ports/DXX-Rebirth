@@ -36,9 +36,9 @@
 // game's flying functions -- its keyboard ones, and six axes (pitch, turn, slide, bank, throttle)
 // -- each bound to a game controller's control and/or a key, in /sd/config/Descent/controls.cfg
 // (until the dialog makes it, controls.base.cfg: D1X's default keys). Its Options > Controls >
-// "Game controls..." opens the system's dialog (D1X's own key and joystick menus are gone). The
-// game's kconfig reads them once a frame (hirav/plat.h, plat_controls_*); the weapon keys (1-0)
-// and the mouse stay the game's.
+// "Game controls..." opens the system's dialog (D1X's own key, joystick and weapon-key menus are
+// gone). The game's kconfig reads them once a frame (hirav/plat.h, plat_controls_*); the mouse
+// stays the game's.
 //
 // THE SETTINGS, /sd/config/Descent/app.cfg over app.base.cfg (ucfg):
 //
@@ -237,6 +237,8 @@ const char *const kControls[PLAT_CTL_COUNT] = {
     "Fire primary", "Fire secondary", "Fire flare", "Accelerate", "Reverse",
     "Drop bomb", "Rear view", "Cruise faster", "Cruise slower", "Cruise off",
     "Automap", "Cycle primary", "Cycle secondary",
+    "Select laser", "Select vulcan", "Select spreadfire", "Select plasma", "Select fusion",
+    "Select concussion", "Select homing", "Select proximity", "Select smart", "Select mega",
     "Pitch:axis", "Turn:axis", "Slide horizontal:axis", "Slide vertical:axis", "Bank:axis", "Throttle:axis",
 };
 upadmap::Input *g_controls = nullptr;

@@ -296,6 +296,7 @@ int plat_control_down(int f)
 		SDLK_LCTRL, SDLK_SPACE, SDLK_f, SDLK_w, SDLK_s,
 		SDLK_b, SDLK_r, 0, 0, 0,
 		SDLK_TAB, SDLK_COMMA, SDLK_PERIOD,
+		SDLK_1, SDLK_2, SDLK_3, SDLK_4, SDLK_5, SDLK_6, SDLK_7, SDLK_8, SDLK_9, SDLK_0,
 	};
 	if (f < 0 || f >= PLAT_CTL_BUTTONS || !keys[f])
 		return 0;

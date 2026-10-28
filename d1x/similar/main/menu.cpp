@@ -1665,8 +1665,10 @@ class input_config_menu_items
  * dialog, in place of the keyboard's (and joystick's) own customizing. */
 #include "plat.h"
 #define DXX_HIRAV_TXT_CONTROLS	"Game controls..."
+#define DXX_HIRAV_WEAPON_KEYS_ITEM(I)	/* (they are in the game controls) */
 #else
 #define DXX_HIRAV_TXT_CONTROLS	TXT_CUST_KEYBOARD
+#define DXX_HIRAV_WEAPON_KEYS_ITEM(I)	I
 #endif
 
 #define DXX_INPUT_CONFIG_MENU(VERB)	\
@@ -1676,7 +1678,7 @@ class input_config_menu_items
 	DXX_MENUITEM(VERB, MENU, DXX_HIRAV_TXT_CONTROLS, opt_ic_confkey)	\
 	DXX_INPUT_CONFIG_JOYSTICK_ITEM(DXX_MENUITEM(VERB, MENU, "Customize Joystick", opt_ic_confjoy))	\
 	DXX_MENUITEM(VERB, MENU, "Customize Mouse", opt_ic_confmouse)	\
-	DXX_MENUITEM(VERB, MENU, "Customize Weapon Keys", opt_ic_confweap)	\
+	DXX_HIRAV_WEAPON_KEYS_ITEM(DXX_MENUITEM(VERB, MENU, "Customize Weapon Keys", opt_ic_confweap))	\
 	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_customize)	\
 	DXX_MENUITEM(VERB, TEXT, "Mouse Control Type:", opt_label_mouse_control_type)	\
 	DXX_MENUITEM(VERB, RADIO, "Normal", opt_mouse_control_normal, PlayerCfg.MouseFlightSim == 0, optgrp_mouse_control_type)	\
@@ -1816,8 +1818,10 @@ window_event_result input_config_menu::event_handler(const d_event &event)
 #endif
 			if (citem == opt_ic_confmouse)
 				kconfig(kconfig_type::mouse);
+#if !defined(HIRAV)
 			if (citem == opt_ic_confweap)
 				kconfig(kconfig_type::rebirth);
+#endif
 			if (citem == opt_ic_keyboard)
 				input_config_keyboard();
 			if (citem == opt_ic_mouse)
