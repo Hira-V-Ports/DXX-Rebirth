@@ -32,6 +32,14 @@
 // settings. The game writes its own settings, pilots and saved games beside
 // this app's settings (/sd/config/Descent/).
 //
+// THE CONTROLS are the system's (lib/libu/upadmap.hpp; docs/Gamepads.md "Game controls"): the
+// game's flying functions -- its keyboard ones, and six axes (pitch, turn, slide, bank, throttle)
+// -- each bound to a game controller's control and/or a key, in /sd/config/Descent/controls.cfg
+// (until the dialog makes it, controls.base.cfg: D1X's default keys). Its Options > Controls >
+// "Game controls..." opens the system's dialog (D1X's own key and joystick menus are gone). The
+// game's kconfig reads them once a frame (hirav/plat.h, plat_controls_*); the weapon keys (1-0)
+// and the mouse stay the game's.
+//
 // THE SETTINGS, /sd/config/Descent/app.cfg over app.base.cfg (ucfg):
 //
 //   data = /net/data/assets/descent/ where descent.hog is; one line a folder, in order
@@ -64,6 +72,7 @@
 #include "pacer.hpp"
 #include "umutex.hpp"                 // include/ (the build gives -Iinclude)
 #include "ui/fit.hpp"
+#include "upadmap.hpp"                // the game controls (lib/libu)
 #include "plat.h"
 #include "SDL.h"
 
@@ -220,9 +229,33 @@ int sdl_key(u32 code)
     return SDLK_UNKNOWN;
 }
 
+// The game controls (plat_controls_*): their names, in plat.h's order, an axis ":axis".
+const char *const kControls[PLAT_CTL_COUNT] = {
+    "Pitch forward", "Pitch backward", "Turn left", "Turn right",
+    "Slide on", "Slide left", "Slide right", "Slide up", "Slide down",
+    "Bank on", "Bank left", "Bank right",
+    "Fire primary", "Fire secondary", "Fire flare", "Accelerate", "Reverse",
+    "Drop bomb", "Rear view", "Cruise faster", "Cruise slower", "Cruise off",
+    "Automap", "Cycle primary", "Cycle secondary",
+    "Pitch:axis", "Turn:axis", "Slide horizontal:axis", "Slide vertical:axis", "Bank:axis", "Throttle:axis",
+};
+upadmap::Input *g_controls = nullptr;
+
+// A key to the controls too: its usage, held or let go (a script's keys have no modifiers).
+void control_key(u32 usage, bool down, u32 flags = 0)
+{
+    if (!g_controls || !usage) return;
+    usys::WmEvent e{};
+    e.type = usys::WM_EV_KEY;
+    e.a = usage;
+    e.y = (down ? usys::KEY_PRESSED : 0u) | flags;
+    g_controls->key(e);
+}
+
 void key(const usys::WmEvent &e)
 {
     if (g_pic.key(e)) return;                         // Ctrl+F11 / Ctrl+F12: the next whole size (picture.hpp)
+    if (g_controls) g_controls->key(e);
     using namespace usys;
     plat_event p{};
     const bool down = e.y & KEY_PRESSED;
@@ -243,6 +276,7 @@ void key(const usys::WmEvent &e)
 
 void release_all()
 {
+    if (g_controls) g_controls->all_up();
     for (u32 c = 0; c < 256; ++c)
         if (g_down[c])
         {
@@ -707,7 +741,13 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
         if (g_fixed_us < t) g_fixed_us = t;
     }
     while (g_script_next < g_script_n && g_script[g_script_next].frame <= g_presents)
-        post(g_script[g_script_next++].e);
+    {
+        const plat_event &e = g_script[g_script_next++].e;
+        post(e);
+        if (e.type == PLAT_KEY_DOWN || e.type == PLAT_KEY_UP)   // the controls hear it too, by its usage
+            for (u32 u = 1; u < 256; ++u)
+                if (sdl_key(u) == e.key) { control_key(u, e.type == PLAT_KEY_DOWN); break; }
+    }
     if ((g_stop_after && g_presents >= g_stop_after) ||
         (g_stop_seconds && seconds_since(g_started) >= g_stop_seconds))
     {
@@ -729,6 +769,17 @@ void plat_title(const char *title)
 }
 
 void plat_cursor(int) { }
+
+void plat_controls_begin(void) { if (g_controls) g_controls->poll(); }
+int  plat_control_down(int f) { return g_controls && f >= 0 && f < PLAT_CTL_COUNT && g_controls->down(0, u32(f)); }
+int  plat_control_axis(int f) { return g_controls && f >= 0 && f < PLAT_CTL_COUNT ? int(g_controls->axis(0, u32(f))) : 0; }
+void plat_controls_end(void) { if (g_controls) g_controls->end_frame(); }
+void plat_controls_release(void) { if (g_controls) g_controls->all_up(); }
+void plat_controls_dialog(void)
+{
+    if (g_controls && g_controls->open_dialog("Descent", nullptr, 0) <= 0)
+        Line().s("descent: the controls dialog would not start").out();
+}
 
 int plat_poll(plat_event *e)
 {
@@ -866,6 +917,13 @@ int umain(const Args &args)
     if (!exists("/sd/config/Descent")) dir = "/net/config/Descent/";
     cat(prog, kPath, dir, "d1x-rebirth");
     Line().s("descent: data ").s(data).s(", the game's own files in ").s(dir).out();
+
+    // The controls: controls.cfg beside the game's files, or its base until the dialog makes it.
+    static char controls[kPath];
+    cat(controls, kPath, dir, "controls.cfg");
+    g_controls = new upadmap::Input();
+    g_controls->begin(controls, kControls, PLAT_CTL_COUNT, 1);
+    if (!g_controls->load()) Line().s("descent: controls: neither ").s(controls).s(" nor its .base.cfg -- no keys").out();
     Line().s("descent: image at ").x(u32(uintptr_t(__image_start))).out();
 
     // D1X's arguments: after a "--", passed on as they are

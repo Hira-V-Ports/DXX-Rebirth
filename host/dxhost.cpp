@@ -268,14 +268,43 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
 void plat_title(const char *) { }
 void plat_cursor(int) { }
 
+// The game controls: the default keys (Descent's controls.base.cfg's) over the keys the script
+// holds -- the game's own picture of them; no game controllers here.
+bool g_held[SDLK_LAST], g_tapped[SDLK_LAST];
+
 int plat_poll(plat_event *e)
 {
 	if (g_pending.empty())
 		return 0;
 	*e = g_pending.front();
 	g_pending.erase(g_pending.begin());
+	if ((e->type == PLAT_KEY_DOWN || e->type == PLAT_KEY_UP) && e->key > 0 && e->key < SDLK_LAST)
+	{
+		g_held[e->key] = e->type == PLAT_KEY_DOWN;
+		if (g_held[e->key]) g_tapped[e->key] = true;
+	}
 	return 1;
 }
+
+void plat_controls_begin(void) { }
+int plat_control_down(int f)
+{
+	static const int keys[PLAT_CTL_BUTTONS] = {
+		SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
+		SDLK_LALT, SDLK_a, SDLK_d, SDLK_c, SDLK_x,
+		0, SDLK_q, SDLK_e,
+		SDLK_LCTRL, SDLK_SPACE, SDLK_f, SDLK_w, SDLK_s,
+		SDLK_b, SDLK_r, 0, 0, 0,
+		SDLK_TAB, SDLK_COMMA, SDLK_PERIOD,
+	};
+	if (f < 0 || f >= PLAT_CTL_BUTTONS || !keys[f])
+		return 0;
+	return g_held[keys[f]] || g_tapped[keys[f]];
+}
+int plat_control_axis(int) { return 0; }
+void plat_controls_end(void) { std::fill(std::begin(g_tapped), std::end(g_tapped), false); }
+void plat_controls_dialog(void) { }
+void plat_controls_release(void) { std::fill(std::begin(g_held), std::end(g_held), false); }
 
 int plat_audio_open(int rate, int channels)
 {

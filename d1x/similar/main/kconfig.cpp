@@ -54,6 +54,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "text.h"
 #include "player.h"
 #include "args.h"
+#if defined(HIRAV)
+#include "plat.h"	// the system's game controls (plat_controls_*)
+#endif
 #include "playsave.h"
 #include "screens.h"
 
@@ -1664,10 +1667,62 @@ static unsigned release_pitch_lock()
 		(+(game_mode & GM_MULTI_COOP) ? MouselookMode::MPCoop : MouselookMode::MPAnarchy);
 }
 
+
 }
 }
 
 namespace dsx {
+
+#if defined(HIRAV)
+/* The system's game controls (hirav/plat.h; lib/libu/upadmap.hpp): once a frame, each button
+ * function's press and release are what a key's were (input_button_matched: a state bit set
+ * on the press and cleared on the release, or a count stepped on the press), and each axis
+ * function is what a joystick axis was -- its share of the frame, -frametime .. frametime, a
+ * little dead zone round the centre. */
+struct hirav_axes
+{
+	fix pitch, turn, slide_lr, slide_ud, bank, throttle;
+};
+
+static void hirav_read_controls(control_info &Controls, const fix frametime, hirav_axes &ax)
+{
+	using S = control_info::state_controls_t;
+	struct button { uint8_t S::*p; bool count; };
+	static constexpr button buttons[PLAT_CTL_BUTTONS] = {
+		{&S::key_pitch_forward, false}, {&S::key_pitch_backward, false}, {&S::key_heading_left, false}, {&S::key_heading_right, false},
+		{&S::slide_on, false}, {&S::key_slide_left, false}, {&S::key_slide_right, false}, {&S::key_slide_up, false}, {&S::key_slide_down, false},
+		{&S::bank_on, false}, {&S::key_bank_left, false}, {&S::key_bank_right, false},
+		{&S::fire_primary, false}, {&S::fire_secondary, false}, {&S::fire_flare, true}, {&S::accelerate, false}, {&S::reverse, false},
+		{&S::drop_bomb, true}, {&S::rear_view, false}, {&S::cruise_plus, false}, {&S::cruise_minus, false}, {&S::cruise_off, true},
+		{&S::automap, false}, {&S::cycle_primary, true}, {&S::cycle_secondary, true},
+	};
+	static uint8_t was[PLAT_CTL_BUTTONS];
+	plat_controls_begin();
+	for (unsigned i = 0; i < PLAT_CTL_BUTTONS; ++i)
+	{
+		const uint8_t now = plat_control_down(int(i)) ? 1 : 0;
+		if (now == was[i])
+			continue;
+		was[i] = now;
+		uint8_t &v = Controls.state.*buttons[i].p;
+		if (buttons[i].count)
+			v += now;
+		else
+			v = now ? uint8_t(v | STATE_BIT1) : uint8_t(v & ~STATE_BIT1);
+	}
+	const auto axis = [frametime](int f) -> fix {
+		constexpr int dead = 2048;
+		int v = plat_control_axis(f);
+		if (v > -dead && v < dead)
+			return 0;
+		v = v > 0 ? (v - dead) * 32767 / (32767 - dead) : (v + dead) * 32767 / (32767 - dead);
+		return fix((int64_t{v} * frametime) / 32768);
+	};
+	ax = {axis(PLAT_CTL_PITCH), axis(PLAT_CTL_TURN), axis(PLAT_CTL_SLIDE_HORIZONTAL), axis(PLAT_CTL_SLIDE_VERTICAL),
+		axis(PLAT_CTL_BANK), axis(PLAT_CTL_THROTTLE)};
+	plat_controls_end();
+}
+#endif
 
 void kconfig_read_controls(control_info &Controls, const d_event &event, int automap_flag)
 {
@@ -1692,11 +1747,13 @@ void kconfig_read_controls(control_info &Controls, const d_event &event, int aut
 				const auto &&key = event_key_get_raw(event);
 				if (key < 255)
 				{
+#if !defined(HIRAV)	/* the keys' functions are the system's game controls: kconfig_end_loop */
 					for (auto &&[kc, kcm] : zip(kc_keyboard, kcm_keyboard))
 					{
 						if (kcm.value == key)
 							input_button_matched(Controls, kc, event.type == event_type::key_command);
 					}
+#endif
 			if (!automap_flag && event.type == event_type::key_command)
 				for (uint_fast32_t i = 0, j = 0; i < 28; i += 3, j++)
 					if (kcm_rebirth[i].value == key)
@@ -1843,6 +1900,10 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 {
 	static constexpr unsigned FREE_PITCH_FACTOR{1};
 	static constexpr unsigned LOCKED_PITCH_FACTOR{2};
+#if defined(HIRAV)
+	hirav_axes hax;
+	hirav_read_controls(Controls, frametime, hax);
+#endif
 	if (const auto delta = Controls.pending_mouse_delta.consume())
 	{
 		for (auto &&[raw_mouse_axis, d] : zip(Controls.raw_mouse_axis, *delta))
@@ -1895,6 +1956,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 #ifdef dxx_kconfig_ui_kc_joystick_pitch_ud
 		adjust_axis_field(Controls.pitch_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_pitch_ud].value, kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_pitch].value, PlayerCfg.JoystickSens[player_config_joystick_index::pitch_ud]);
 #endif
+#if defined(HIRAV)
+		Controls.pitch_time -= hax.pitch;	// (the game's directions, as its joystick's were)
+#endif
 		// From mouse...
 #ifdef dxx_kconfig_ui_kc_mouse_pitch_ud
 		adjust_axis_field(Controls.pitch_time, Controls.mouse_axis, kcm_mouse[dxx_kconfig_ui_kc_mouse_pitch_ud].value, kcm_mouse[dxx_kconfig_ui_kc_mouse_invert_pitch].value, PlayerCfg.MouseSens[player_config_mouse_index::pitch_ud]);
@@ -1914,6 +1978,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 #if defined(dxx_kconfig_ui_kc_joystick_pitch_ud) && defined(dxx_kconfig_ui_kc_joystick_slide_ud)
 		adjust_axis_field(Controls.vertical_thrust_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_pitch_ud].value, !kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_slide_ud].value, PlayerCfg.JoystickSens[player_config_joystick_index::slide_ud]);
 #endif
+#if defined(HIRAV)
+		Controls.vertical_thrust_time += hax.pitch;
+#endif
 		// From mouse...
 #if defined(dxx_kconfig_ui_kc_mouse_pitch_ud) && defined(dxx_kconfig_ui_kc_mouse_invert_slide_ud)
 		adjust_axis_field(Controls.vertical_thrust_time, Controls.mouse_axis, kcm_mouse[dxx_kconfig_ui_kc_mouse_pitch_ud].value, kcm_mouse[dxx_kconfig_ui_kc_mouse_invert_slide_ud].value, PlayerCfg.MouseSens[player_config_mouse_index::slide_ud]);
@@ -1927,6 +1994,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 	// From joystick...
 #ifdef dxx_kconfig_ui_kc_joystick_slide_ud
 	adjust_axis_field(Controls.vertical_thrust_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_slide_ud].value, !kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_slide_ud].value, PlayerCfg.JoystickSens[player_config_joystick_index::slide_ud]);
+#endif
+#if defined(HIRAV)
+	Controls.vertical_thrust_time += hax.slide_ud;
 #endif
 	// From mouse...
 #if defined(dxx_kconfig_ui_kc_mouse_slide_ud) && defined(dxx_kconfig_ui_kc_mouse_invert_slide_ud)
@@ -1942,6 +2012,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 #if defined(dxx_kconfig_ui_kc_joystick_turn) && defined(dxx_kconfig_ui_kc_joystick_invert_turn)
 		// From joystick...
 		adjust_axis_field(Controls.heading_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_turn].value, !kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_turn].value, PlayerCfg.JoystickSens[player_config_joystick_index::turn_lr]);
+#endif
+#if defined(HIRAV)
+		Controls.heading_time += hax.turn;
 #endif
 #if defined(dxx_kconfig_ui_kc_mouse_turn) && defined(dxx_kconfig_ui_kc_mouse_invert_turn)
 		// From mouse...
@@ -1960,6 +2033,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 #if defined(dxx_kconfig_ui_kc_joystick_turn) && defined(dxx_kconfig_ui_kc_joystick_slide_lr)
 		adjust_axis_field(Controls.sideways_thrust_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_turn].value, !kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_slide_lr].value, PlayerCfg.JoystickSens[player_config_joystick_index::slide_lr]);
 #endif
+#if defined(HIRAV)
+		Controls.sideways_thrust_time += hax.turn;
+#endif
 #if defined(dxx_kconfig_ui_kc_mouse_turn) && defined(dxx_kconfig_ui_kc_mouse_invert_slide_lr)
 		// From mouse...
 		adjust_axis_field(Controls.sideways_thrust_time, Controls.mouse_axis, kcm_mouse[dxx_kconfig_ui_kc_mouse_turn].value, !kcm_mouse[dxx_kconfig_ui_kc_mouse_invert_slide_lr].value, PlayerCfg.MouseSens[player_config_mouse_index::slide_lr]);
@@ -1973,6 +2049,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 #if defined(dxx_kconfig_ui_kc_joystick_slide_lr) && defined(dxx_kconfig_ui_kc_joystick_invert_slide_lr)
 	// From joystick...
 	adjust_axis_field(Controls.sideways_thrust_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_slide_lr].value, !kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_slide_lr].value, PlayerCfg.JoystickSens[player_config_joystick_index::slide_lr]);
+#endif
+#if defined(HIRAV)
+	Controls.sideways_thrust_time += hax.slide_lr;
 #endif
 #if defined(dxx_kconfig_ui_kc_mouse_slide_lr) && defined(dxx_kconfig_ui_kc_mouse_invert_slide_lr)
 	// From mouse...
@@ -1989,6 +2068,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 #if defined(dxx_kconfig_ui_kc_joystick_turn) && defined(dxx_kconfig_ui_kc_joystick_bank)
 		adjust_axis_field(Controls.bank_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_turn].value, kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_bank].value, PlayerCfg.JoystickSens[player_config_joystick_index::bank_lr]);
 #endif
+#if defined(HIRAV)
+		Controls.bank_time -= hax.turn;
+#endif
 #if defined(dxx_kconfig_ui_kc_mouse_turn) && defined(dxx_kconfig_ui_kc_mouse_invert_bank)
 		// From mouse...
 		adjust_axis_field(Controls.bank_time, Controls.mouse_axis, kcm_mouse[dxx_kconfig_ui_kc_mouse_turn].value, !kcm_mouse[dxx_kconfig_ui_kc_mouse_invert_bank].value, PlayerCfg.MouseSens[player_config_mouse_index::bank_lr]);
@@ -2003,6 +2085,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 #ifdef dxx_kconfig_ui_kc_joystick_bank
 	adjust_axis_field(Controls.bank_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_bank].value, kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_bank].value, PlayerCfg.JoystickSens[player_config_joystick_index::bank_lr]);
 #endif
+#if defined(HIRAV)
+	Controls.bank_time -= hax.bank;
+#endif
 #if defined(dxx_kconfig_ui_kc_mouse_bank) && defined(dxx_kconfig_ui_kc_mouse_invert_bank)
 	// From mouse...
 	adjust_axis_field(Controls.bank_time, Controls.mouse_axis, kcm_mouse[dxx_kconfig_ui_kc_mouse_bank].value, !kcm_mouse[dxx_kconfig_ui_kc_mouse_invert_bank].value, PlayerCfg.MouseSens[player_config_mouse_index::bank_lr]);
@@ -2014,6 +2099,9 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 	// From joystick...
 #ifdef dxx_kconfig_ui_kc_joystick_throttle
 	adjust_axis_field(Controls.forward_thrust_time, joy_axis, kcm_joystick[dxx_kconfig_ui_kc_joystick_throttle].value, kcm_joystick[dxx_kconfig_ui_kc_joystick_invert_throttle].value, PlayerCfg.JoystickSens[player_config_joystick_index::throttle]);
+#endif
+#if defined(HIRAV)
+	Controls.forward_thrust_time -= hax.throttle;
 #endif
 #if defined(dxx_kconfig_ui_kc_mouse_throttle) && defined(dxx_kconfig_ui_kc_mouse_invert_throttle)
 	// From mouse...

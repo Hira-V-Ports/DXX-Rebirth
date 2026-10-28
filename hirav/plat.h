@@ -58,6 +58,31 @@ typedef struct plat_event {
 } plat_event;
 int plat_poll(plat_event *e);      // 1 if *e is the next event, 0 if there is none
 
+// The game's controls (the system's: lib/libu/upadmap.hpp, docs/Gamepads.md "Game controls"):
+// each of these functions bound to a game controller's control and/or a key, the axes to a
+// controller's whole axes -- kept in /sd/config/Descent/controls.cfg (its defaults
+// controls.base.cfg), edited in the system's dialog. The game's kconfig reads them once a frame
+// (similar/main/kconfig.cpp, HIRAV): plat_controls_begin, plat_control_down / _axis for each,
+// plat_controls_end. The host reference (host/dxhost.cpp) gives the default keys alone.
+enum {
+	PLAT_CTL_PITCH_FORWARD, PLAT_CTL_PITCH_BACKWARD, PLAT_CTL_TURN_LEFT, PLAT_CTL_TURN_RIGHT,
+	PLAT_CTL_SLIDE_ON, PLAT_CTL_SLIDE_LEFT, PLAT_CTL_SLIDE_RIGHT, PLAT_CTL_SLIDE_UP, PLAT_CTL_SLIDE_DOWN,
+	PLAT_CTL_BANK_ON, PLAT_CTL_BANK_LEFT, PLAT_CTL_BANK_RIGHT,
+	PLAT_CTL_FIRE_PRIMARY, PLAT_CTL_FIRE_SECONDARY, PLAT_CTL_FIRE_FLARE, PLAT_CTL_ACCELERATE, PLAT_CTL_REVERSE,
+	PLAT_CTL_DROP_BOMB, PLAT_CTL_REAR_VIEW, PLAT_CTL_CRUISE_FASTER, PLAT_CTL_CRUISE_SLOWER, PLAT_CTL_CRUISE_OFF,
+	PLAT_CTL_AUTOMAP, PLAT_CTL_CYCLE_PRIMARY, PLAT_CTL_CYCLE_SECONDARY,
+	PLAT_CTL_BUTTONS,                                   // (how many buttons; the axes follow)
+	PLAT_CTL_PITCH = PLAT_CTL_BUTTONS, PLAT_CTL_TURN, PLAT_CTL_SLIDE_HORIZONTAL, PLAT_CTL_SLIDE_VERTICAL,
+	PLAT_CTL_BANK, PLAT_CTL_THROTTLE,
+	PLAT_CTL_COUNT
+};
+void plat_controls_begin(void);    // once a frame, before reading: the controllers read
+int  plat_control_down(int f);     // a button function held (or pressed since the last frame)
+int  plat_control_axis(int f);     // an axis function: -32768 .. 32767, 0 for none
+void plat_controls_end(void);      // after reading: a key pressed and let go is let go now
+void plat_controls_dialog(void);   // the system's dialog for them (a process of its own)
+void plat_controls_release(void);  // every key let go (the focus gone)
+
 // Sound: interleaved signed 16-bit frames at `rate`, `channels` (1 or 2).
 // plat_audio_room is how many frames the platform wants now (0: none yet);
 // plat_audio_write hands them over. SDL's callback is run to fill them each

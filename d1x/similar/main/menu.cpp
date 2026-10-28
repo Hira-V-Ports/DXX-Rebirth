@@ -1660,11 +1660,20 @@ class input_config_menu_items
 #define DXX_INPUT_CONFIG_JOYSTICK_AXIS_ITEM(I)
 #endif
 
+#if defined(HIRAV)
+/* The keys and game controllers are the system's game controls (hirav/plat.h): this opens its
+ * dialog, in place of the keyboard's (and joystick's) own customizing. */
+#include "plat.h"
+#define DXX_HIRAV_TXT_CONTROLS	"Game controls..."
+#else
+#define DXX_HIRAV_TXT_CONTROLS	TXT_CUST_KEYBOARD
+#endif
+
 #define DXX_INPUT_CONFIG_MENU(VERB)	\
 	DXX_INPUT_CONFIG_JOYSTICK_ITEM(DXX_MENUITEM(VERB, CHECK, "Use joystick", opt_ic_usejoy, PlayerCfg.ControlType & CONTROL_USING_JOYSTICK))	\
 	DXX_MENUITEM(VERB, CHECK, "Use mouse", opt_ic_usemouse, PlayerCfg.ControlType & CONTROL_USING_MOUSE)	\
 	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_use)	\
-	DXX_MENUITEM(VERB, MENU, TXT_CUST_KEYBOARD, opt_ic_confkey)	\
+	DXX_MENUITEM(VERB, MENU, DXX_HIRAV_TXT_CONTROLS, opt_ic_confkey)	\
 	DXX_INPUT_CONFIG_JOYSTICK_ITEM(DXX_MENUITEM(VERB, MENU, "Customize Joystick", opt_ic_confjoy))	\
 	DXX_MENUITEM(VERB, MENU, "Customize Mouse", opt_ic_confmouse)	\
 	DXX_MENUITEM(VERB, MENU, "Customize Weapon Keys", opt_ic_confweap)	\
@@ -1796,7 +1805,11 @@ window_event_result input_config_menu::event_handler(const d_event &event)
 		{
 			const auto citem = static_cast<const d_select_event &>(event).citem;
 			if (citem == opt_ic_confkey)
+#if defined(HIRAV)
+				plat_controls_dialog();
+#else
 				kconfig(kconfig_type::keyboard);
+#endif
 #if DXX_MAX_JOYSTICKS
 			if (citem == opt_ic_confjoy)
 				kconfig(kconfig_type::joystick);

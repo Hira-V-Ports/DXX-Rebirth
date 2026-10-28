@@ -159,11 +159,16 @@ card: the pair `descent.sng` names for the song (the registered game), else `mel
 and `drum.bnk` (the shareware). A song plays its `.hmq` (the FM arrangement) where there is
 one, else its `.hmp`.
 
-**Keys** go by position (USB usage) to the SDL keys D1X knows, so the game's own key
-settings (its Controls menu) apply; any layout works. Pause is a key of its own. The
-pointer is passed to the game in picture coordinates. Losing focus or events lets go of
-every key. The close box ends the game at once (its own Quit asks first; its settings and
-pilot are saved as they change). No joystick.
+**Keys** go by position (USB usage) to the SDL keys D1X knows, for its menus and its own
+keys (F-keys, Esc, the weapon keys 1-0); any layout works. Pause is a key of its own.
+**Flying** is the system's game controls (docs/Gamepads.md, "Descent"): 25 button functions
+(D1X's keyboard list) and 6 axes, each bound to a key and/or a game controller's control, in
+`/sd/config/Descent/controls.cfg` (its defaults, D1X's keys, `controls.base.cfg`). Options >
+Controls > "Game controls..." opens the system's dialog in place of D1X's keyboard menu; the
+game reads them once a frame (`similar/main/kconfig.cpp` under `HIRAV`, `hirav/plat.h`
+`plat_controls_*`). The pointer is passed to the game in picture coordinates. Losing focus
+or events lets go of every key. The close box ends the game at once (its own Quit asks
+first; its settings and pilot are saved as they change).
 
 **The network**: none. The UDP game is built (upstream does not build without it) over
 sockets that never open.
