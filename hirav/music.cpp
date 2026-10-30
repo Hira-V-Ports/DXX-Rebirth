@@ -128,6 +128,7 @@ bool ensure_player()
 	cfg.deep_vibrato = true;
 	cfg.banks = 2;
 	cfg.gm_bank = false;            // Descent's own banks only, as the DOS game had
+	cfg.soft_pan = false;           // and its pan as the card's: hard left, both, or hard right
 	s_player = opl3::create({48000, 2}, cfg);
 	if (!s_player)
 		return false;
