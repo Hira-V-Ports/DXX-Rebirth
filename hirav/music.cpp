@@ -127,6 +127,7 @@ bool ensure_player()
 	cfg.deep_tremolo = true;
 	cfg.deep_vibrato = true;
 	cfg.banks = 2;
+	cfg.gm_bank = false;            // Descent's own banks only, as the DOS game had
 	s_player = opl3::create({48000, 2}, cfg);
 	if (!s_player)
 		return false;

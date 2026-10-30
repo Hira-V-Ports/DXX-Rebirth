@@ -56,7 +56,10 @@ gen/kconfig.udlr.h: $(D1X)/similar/main/kconfig.ui-table.cpp $(D1X)/similar/main
 
 define variant
 OBJS_$(1) := $$(patsubst ../%.cpp,obj-$(1)/%.o,$$(SRCS:dxhost.cpp=../host/dxhost.cpp)) $$(patsubst ../%.c,obj-$(1)/%.o,$$(CSRCS:sys_host.c=../host/sys_host.c)) \
-             $$(patsubst $(LIB)/%.cpp,obj-$(1)/lib/%.o,$(ADL_SRCS)) $$(patsubst $(LIB)/%.c,obj-$(1)/lib/%.o,$(ADL_CSRCS))
+             $$(patsubst $(LIB)/%.cpp,obj-$(1)/lib/%.o,$(ADL_SRCS)) $$(patsubst $(LIB)/%.c,obj-$(1)/lib/%.o,$(ADL_CSRCS)) obj-$(1)/lib/opl3/gm_bank.o
+obj-$(1)/lib/opl3/gm_bank.o: $(LIB)/opl3/gm_bank.S $(LIB)/opl3/banks/DMXOPL3-GS.wopl
+	@mkdir -p $$(dir $$@)
+	$$(CC) -DOPL3_GM_BANK='"$$(abspath $(LIB)/opl3/banks/DMXOPL3-GS.wopl)"' -c $$< -o $$@
 obj-$(1)/lib/%.o: $(LIB)/%.cpp
 	@mkdir -p $$(dir $$@)
 	$$(CXX) $$(ADL_CXXFLAGS) $(2) -MMD -MP -c $$< -o $$@
