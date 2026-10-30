@@ -42,7 +42,7 @@ CFLAGS   := -O2 -g -std=gnu11 -DHIRAV -DPHYSFS_SUPPORTS_DEFAULT=0 -DPHYSFS_SUPPO
 
 # opl3.lib is built with its own switches only: D1X's -DRELEASE would rename
 # DBOPL's envelope state.
-ADL_CXXFLAGS := -O2 -g -std=gnu++23 -fno-exceptions -fno-rtti -w $(ADL_DEFS) -I$(ADL)/../include -I../../..
+ADL_CXXFLAGS := -O2 -g -std=gnu++23 -fno-exceptions -fno-rtti -w $(ADL_DEFS) -I$(ADL)/../include -I../../.. -I../../../include
 ADL_CFLAGS   := -O2 -g -std=gnu11 -w $(ADL_DEFS)
 
 all: dxhost
