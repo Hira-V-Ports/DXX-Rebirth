@@ -65,9 +65,10 @@ Every change to D1X is under `HIRAV` (55 files in `d1x/`), each speed change und
    (`u_mem.h`), texture lines touched in one run (`ntmap.cpp`). See
    [docs/Descent_Porting.md](../../../docs/Descent_Porting.md).
 
-libADLMIDI (in opl3.lib): six files, all `HIRAV_FAST` speed changes to DBOPL (two-operator
-channels, bulk `generate32`, baked rate tables in `dbopl_rates.h`) and one `std::abort()` for
-a `throw`. PhysicsFS: only the platform selection (`physfs_platforms.h`).
+libADLMIDI (in opl3.lib): `HIRAV_FAST` speed changes to DBOPL (two-operator channels, bulk
+`generate32`, baked rate tables in `dbopl_rates.h`), its read-only data for a pure library
+(`DBOPL_PURE`: `dbopl_tables.h` and `constexpr` tables; a fixed library-wide error string, a
+`constexpr` empty instrument), and one `std::abort()` for a `throw`. PhysicsFS: only the platform selection (`physfs_platforms.h`).
 
 ## The files
 
