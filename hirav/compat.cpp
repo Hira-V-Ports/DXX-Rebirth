@@ -17,17 +17,18 @@
 //     read here is the value the host reads), <time.h>. (<math.h> is
 //     umath's: umath/, linked into every program.)
 //   - libstdc++'s out-of-line parts the headers name: the red-black tree's
-//     rebalancing (std::map), the hash table's growth policy
+//     rebalancing (std::map) and std::list's node links (include/stl_outline.hpp,
+//     which opl3.lib shares), the hash table's growth policy
 //     (std::unordered_map), basic_string<char> (instantiated here),
 //     make_shared's tag, steady_clock, and the std::__throw_* (there are no
 //     exceptions: a report and an exit).
-//   - stdio's file calls, which open nothing (libADLMIDI's adl_openFile;
-//     the game hands it songs in memory), and std::list's node links.
+//   - stdio's file calls, which open nothing.
 //   - plain __sync_*_and_fetch_4 (PhysicsFS counts references with them):
 //     only the game's thread uses PhysicsFS -- the audio thread plays from
 //     memory, and songs are read on the game's thread (music.cpp).
 //   - libgcc's conversions between double/float and 64-bit integers (its own
-//     read their constants absolutely).
+//     read their constants absolutely; include/fp64_conv.hpp, which opl3.lib
+//     shares).
 //
 // Built with -fno-builtin, so these loops stay loops rather than becoming
 // calls to themselves.
@@ -620,82 +621,6 @@ size_t strftime(char *out, size_t cap, const char *fmt, const struct tm *t)
 }
 
 /*
- *  double/float <-> 64-bit integer, libgcc's names: libgcc's own read their
- *  constants by absolute address, which hvlink refuses. Bit for bit what the
- *  hardware's rules give: truncation toward zero one way, round to nearest
- *  (ties to even) the other.
- */
-static uint64_t dbits(double d) { uint64_t u; memcpy(&u, &d, 8); return u; }
-static double dfrom(uint64_t u) { double d; memcpy(&d, &u, 8); return d; }
-static float ffrom(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
-
-unsigned long long __fixunsdfdi(double x)
-{
-	const uint64_t u = dbits(x);
-	if (u >> 63) return 0;				// negative (or -0)
-	const int e = int(u >> 52 & 0x7ff) - 1075;	// value = m * 2^e
-	const uint64_t m = (u & 0xfffffffffffffull) | 1ull << 52;
-	if (int(u >> 52 & 0x7ff) == 0) return 0;	// zero, subnormal
-	if (e >= 12) return ~0ull;			// at least 2^64 (and inf, NaN)
-	return e >= 0 ? m << e : e > -64 ? m >> -e : 0;
-}
-
-long long __fixdfdi(double x)
-{
-	const uint64_t u = dbits(x);
-	const unsigned long long a = __fixunsdfdi(dfrom(u & ~(1ull << 63)));
-	if (u >> 63)
-		return a > (1ull << 63) ? (long long)(1ull << 63) : (long long)(0ull - a);
-	return a > (1ull << 63) - 1 ? (long long)((1ull << 63) - 1) : (long long)a;
-}
-
-// v (not 0) to `bits` significant bits, rounded to nearest, ties to even:
-// the significand (with its leading 1) and the exponent of its lowest bit
-static uint64_t round_to(uint64_t v, int bits, int *exp)
-{
-	const int top = 63 - __builtin_clzll(v);	// v's highest set bit
-	int shift = top - (bits - 1);
-	if (shift <= 0) { *exp = 0; return v; }
-	const uint64_t half = 1ull << (shift - 1), rest = v & ((1ull << shift) - 1);
-	uint64_t m = v >> shift;
-	if (rest > half || (rest == half && (m & 1)))
-	{
-		++m;
-		if (m >> bits) { m >>= 1; ++shift; }	// carried into a new bit
-	}
-	*exp = shift;
-	return m;
-}
-
-double __floatundidf(unsigned long long v)
-{
-	if (!v) return 0;
-	int e;
-	const uint64_t m = round_to(v, 53, &e);
-	const int top = 63 - __builtin_clzll(m) + e;	// the value's exponent
-	return dfrom(uint64_t(top + 1023) << 52 | ((m << (52 - (63 - __builtin_clzll(m)))) & 0xfffffffffffffull));
-}
-
-double __floatdidf(long long v)
-{
-	if (v >= 0) return __floatundidf((unsigned long long)v);
-	return -__floatundidf(0ull - (unsigned long long)v);
-}
-
-float __floatdisf(long long v)
-{
-	if (!v) return 0;
-	const bool neg = v < 0;
-	const uint64_t a = neg ? 0ull - (uint64_t)v : (uint64_t)v;
-	int e;
-	const uint64_t m = round_to(a, 24, &e);
-	const int mtop = 63 - __builtin_clzll(m);
-	const int top = mtop + e;
-	const uint32_t bits = uint32_t(top + 127) << 23 | (uint32_t(m << (23 - mtop)) & 0x7fffffu);
-	return ffrom(bits | (neg ? 0x80000000u : 0u));
-}
-
-/*
  *  the reference counts PhysicsFS keeps with __sync: the game's thread only
  */
 unsigned __sync_add_and_fetch_4(volatile void *p, unsigned v)
@@ -708,6 +633,9 @@ unsigned __sync_add_and_fetch_4(volatile void *p, unsigned v)
 unsigned __sync_sub_and_fetch_4(volatile void *p, unsigned v) { return __sync_add_and_fetch_4(p, 0u - v); }
 
 }  // extern "C"
+
+// double/float <-> 64-bit integers (shared with opl3.lib)
+#include "fp64_conv.hpp"
 
 /*
  *  libstdc++'s out-of-line parts
@@ -724,23 +652,6 @@ namespace std {
 [[noreturn]] void __throw_invalid_argument(const char *s) { fatal(s); }
 [[noreturn]] void __throw_bad_function_call() { fatal("descent: bad function call"); }
 
-// std::list's node links (libADLMIDI's lists), out of line in libstdc++
-namespace __detail {
-void _List_node_base::_M_hook(_List_node_base *const position) noexcept
-{
-	_M_next = position;
-	_M_prev = position->_M_prev;
-	position->_M_prev->_M_next = this;
-	position->_M_prev = this;
-}
-void _List_node_base::_M_unhook() noexcept
-{
-	_List_node_base *const next = _M_next, *const prev = _M_prev;
-	prev->_M_next = next;
-	next->_M_prev = prev;
-}
-}
-
 // basic_string<char>'s members, which libstdc++ keeps out of line
 template class basic_string<char>;
 
@@ -754,293 +665,6 @@ steady_clock::time_point steady_clock::now() noexcept
 	return time_point(duration(static_cast<rep>(hv_time_us()) * 1000));
 }
 }
-}
-
-/*
- *  The red-black tree under std::map: rebalancing after an insert or before
- *  an erase, and the in-order steps, as libstdc++'s tree.cc does them (the
- *  textbook algorithm on its node layout: the header's parent is the root,
- *  its left the leftmost node, its right the rightmost).
- */
-static _Rb_tree_node_base *local_increment(_Rb_tree_node_base *x) noexcept
-{
-	if (x->_M_right)
-	{
-		x = x->_M_right;
-		while (x->_M_left) x = x->_M_left;
-	}
-	else
-	{
-		_Rb_tree_node_base *y = x->_M_parent;
-		while (x == y->_M_right) { x = y; y = y->_M_parent; }
-		if (x->_M_right != y) x = y;
-	}
-	return x;
-}
-
-static _Rb_tree_node_base *local_decrement(_Rb_tree_node_base *x) noexcept
-{
-	if (x->_M_color == _S_red && x->_M_parent->_M_parent == x)
-		x = x->_M_right;
-	else if (x->_M_left)
-	{
-		_Rb_tree_node_base *y = x->_M_left;
-		while (y->_M_right) y = y->_M_right;
-		x = y;
-	}
-	else
-	{
-		_Rb_tree_node_base *y = x->_M_parent;
-		while (x == y->_M_left) { x = y; y = y->_M_parent; }
-		x = y;
-	}
-	return x;
-}
-
-_Rb_tree_node_base *_Rb_tree_increment(_Rb_tree_node_base *x) noexcept { return local_increment(x); }
-const _Rb_tree_node_base *_Rb_tree_increment(const _Rb_tree_node_base *x) noexcept { return local_increment(const_cast<_Rb_tree_node_base *>(x)); }
-_Rb_tree_node_base *_Rb_tree_decrement(_Rb_tree_node_base *x) noexcept { return local_decrement(x); }
-const _Rb_tree_node_base *_Rb_tree_decrement(const _Rb_tree_node_base *x) noexcept { return local_decrement(const_cast<_Rb_tree_node_base *>(x)); }
-
-static void rotate_left(_Rb_tree_node_base *x, _Rb_tree_node_base *&root)
-{
-	_Rb_tree_node_base *const y = x->_M_right;
-	x->_M_right = y->_M_left;
-	if (y->_M_left) y->_M_left->_M_parent = x;
-	y->_M_parent = x->_M_parent;
-	if (x == root) root = y;
-	else if (x == x->_M_parent->_M_left) x->_M_parent->_M_left = y;
-	else x->_M_parent->_M_right = y;
-	y->_M_left = x;
-	x->_M_parent = y;
-}
-
-static void rotate_right(_Rb_tree_node_base *x, _Rb_tree_node_base *&root)
-{
-	_Rb_tree_node_base *const y = x->_M_left;
-	x->_M_left = y->_M_right;
-	if (y->_M_right) y->_M_right->_M_parent = x;
-	y->_M_parent = x->_M_parent;
-	if (x == root) root = y;
-	else if (x == x->_M_parent->_M_right) x->_M_parent->_M_right = y;
-	else x->_M_parent->_M_left = y;
-	y->_M_right = x;
-	x->_M_parent = y;
-}
-
-void _Rb_tree_insert_and_rebalance(const bool insert_left, _Rb_tree_node_base *x, _Rb_tree_node_base *p,
-                                   _Rb_tree_node_base &header) noexcept
-{
-	_Rb_tree_node_base *&root = header._M_parent;
-	x->_M_parent = p;
-	x->_M_left = nullptr;
-	x->_M_right = nullptr;
-	x->_M_color = _S_red;
-	if (insert_left)
-	{
-		p->_M_left = x;			// also the leftmost when p is the header
-		if (p == &header)
-		{
-			header._M_parent = x;
-			header._M_right = x;
-		}
-		else if (p == header._M_left)
-			header._M_left = x;
-	}
-	else
-	{
-		p->_M_right = x;
-		if (p == header._M_right)
-			header._M_right = x;
-	}
-	while (x != root && x->_M_parent->_M_color == _S_red)
-	{
-		_Rb_tree_node_base *const xpp = x->_M_parent->_M_parent;
-		if (x->_M_parent == xpp->_M_left)
-		{
-			_Rb_tree_node_base *const y = xpp->_M_right;
-			if (y && y->_M_color == _S_red)
-			{
-				x->_M_parent->_M_color = _S_black;
-				y->_M_color = _S_black;
-				xpp->_M_color = _S_red;
-				x = xpp;
-			}
-			else
-			{
-				if (x == x->_M_parent->_M_right)
-				{
-					x = x->_M_parent;
-					rotate_left(x, root);
-				}
-				x->_M_parent->_M_color = _S_black;
-				xpp->_M_color = _S_red;
-				rotate_right(xpp, root);
-			}
-		}
-		else
-		{
-			_Rb_tree_node_base *const y = xpp->_M_left;
-			if (y && y->_M_color == _S_red)
-			{
-				x->_M_parent->_M_color = _S_black;
-				y->_M_color = _S_black;
-				xpp->_M_color = _S_red;
-				x = xpp;
-			}
-			else
-			{
-				if (x == x->_M_parent->_M_left)
-				{
-					x = x->_M_parent;
-					rotate_right(x, root);
-				}
-				x->_M_parent->_M_color = _S_black;
-				xpp->_M_color = _S_red;
-				rotate_left(xpp, root);
-			}
-		}
-	}
-	root->_M_color = _S_black;
-}
-
-_Rb_tree_node_base *_Rb_tree_rebalance_for_erase(_Rb_tree_node_base *const z, _Rb_tree_node_base &header) noexcept
-{
-	_Rb_tree_node_base *&root = header._M_parent;
-	_Rb_tree_node_base *&leftmost = header._M_left;
-	_Rb_tree_node_base *&rightmost = header._M_right;
-	_Rb_tree_node_base *y = z;
-	_Rb_tree_node_base *x = nullptr;
-	_Rb_tree_node_base *x_parent = nullptr;
-
-	if (!y->_M_left)
-		x = y->_M_right;		// z has at most one child: x may be null
-	else if (!y->_M_right)
-		x = y->_M_left;			// z has exactly one child: x is it
-	else
-	{
-		y = y->_M_right;		// z has two children: y its successor
-		while (y->_M_left) y = y->_M_left;
-		x = y->_M_right;
-	}
-	if (y != z)
-	{
-		// relink y in place of z; y is z's successor
-		z->_M_left->_M_parent = y;
-		y->_M_left = z->_M_left;
-		if (y != z->_M_right)
-		{
-			x_parent = y->_M_parent;
-			if (x) x->_M_parent = y->_M_parent;
-			y->_M_parent->_M_left = x;
-			y->_M_right = z->_M_right;
-			z->_M_right->_M_parent = y;
-		}
-		else
-			x_parent = y;
-		if (root == z) root = y;
-		else if (z->_M_parent->_M_left == z) z->_M_parent->_M_left = y;
-		else z->_M_parent->_M_right = y;
-		y->_M_parent = z->_M_parent;
-		std::swap(y->_M_color, z->_M_color);
-		y = z;				// y now points to the node actually removed
-	}
-	else
-	{
-		x_parent = y->_M_parent;
-		if (x) x->_M_parent = y->_M_parent;
-		if (root == z) root = x;
-		else if (z->_M_parent->_M_left == z) z->_M_parent->_M_left = x;
-		else z->_M_parent->_M_right = x;
-		if (leftmost == z)
-		{
-			if (!z->_M_right)		// z->_M_left must be null too
-				leftmost = z->_M_parent;
-			else
-				leftmost = _Rb_tree_node_base::_S_minimum(x);
-		}
-		if (rightmost == z)
-		{
-			if (!z->_M_left)		// z->_M_right must be null too
-				rightmost = z->_M_parent;
-			else
-				rightmost = _Rb_tree_node_base::_S_maximum(x);
-		}
-	}
-	if (y->_M_color != _S_red)
-	{
-		while (x != root && (!x || x->_M_color == _S_black))
-		{
-			if (x == x_parent->_M_left)
-			{
-				_Rb_tree_node_base *w = x_parent->_M_right;
-				if (w->_M_color == _S_red)
-				{
-					w->_M_color = _S_black;
-					x_parent->_M_color = _S_red;
-					rotate_left(x_parent, root);
-					w = x_parent->_M_right;
-				}
-				if ((!w->_M_left || w->_M_left->_M_color == _S_black) &&
-				    (!w->_M_right || w->_M_right->_M_color == _S_black))
-				{
-					w->_M_color = _S_red;
-					x = x_parent;
-					x_parent = x_parent->_M_parent;
-				}
-				else
-				{
-					if (!w->_M_right || w->_M_right->_M_color == _S_black)
-					{
-						w->_M_left->_M_color = _S_black;
-						w->_M_color = _S_red;
-						rotate_right(w, root);
-						w = x_parent->_M_right;
-					}
-					w->_M_color = x_parent->_M_color;
-					x_parent->_M_color = _S_black;
-					if (w->_M_right) w->_M_right->_M_color = _S_black;
-					rotate_left(x_parent, root);
-					break;
-				}
-			}
-			else
-			{
-				_Rb_tree_node_base *w = x_parent->_M_left;
-				if (w->_M_color == _S_red)
-				{
-					w->_M_color = _S_black;
-					x_parent->_M_color = _S_red;
-					rotate_right(x_parent, root);
-					w = x_parent->_M_left;
-				}
-				if ((!w->_M_right || w->_M_right->_M_color == _S_black) &&
-				    (!w->_M_left || w->_M_left->_M_color == _S_black))
-				{
-					w->_M_color = _S_red;
-					x = x_parent;
-					x_parent = x_parent->_M_parent;
-				}
-				else
-				{
-					if (!w->_M_left || w->_M_left->_M_color == _S_black)
-					{
-						w->_M_right->_M_color = _S_black;
-						w->_M_color = _S_red;
-						rotate_left(w, root);
-						w = x_parent->_M_left;
-					}
-					w->_M_color = x_parent->_M_color;
-					x_parent->_M_color = _S_black;
-					if (w->_M_left) w->_M_left->_M_color = _S_black;
-					rotate_right(x_parent, root);
-					break;
-				}
-			}
-		}
-		if (x) x->_M_color = _S_black;
-	}
-	return y;
 }
 
 /*
@@ -1088,3 +712,6 @@ pair<bool, size_t> _Prime_rehash_policy::_M_need_rehash(size_t n_bkt, size_t n_e
 }  // namespace __detail
 
 }  // namespace std
+
+// std::list's node links and std::map's red-black tree (shared with opl3.lib)
+#include "stl_outline.hpp"

@@ -29,7 +29,7 @@ Descent --size=2:1          the window opened at that scale (--size=WxH, --size=
 | | |
 |---|---|
 | The game | [DXX-Rebirth](https://github.com/dxx-rebirth/dxx-rebirth)'s D1X (`DXX_VERSION_SEQ=0,61,0`), in `d1x/`: `common/`, `similar/`, `d1x-rebirth/main/` and, from D2X, only `d2x-rebirth/libmve/`. The upstream commit it was taken at is not recorded. GPL-3 (`d1x/COPYING.txt`, `d1x/GPL-3.txt`), over Parallax's original source licence. |
-| The music | [libADLMIDI](https://github.com/Wohlstand/libADLMIDI) 1.6.3, in `adlmidi/`: its MIDI sequencer, MIDI-to-OPL voice allocation and DOSBox's OPL3 emulator (DBOPL). LGPL-2.1 / GPL (`adlmidi/LICENSE*.txt`). |
+| The music | opl3.lib (`software/lib/opl3.hpp`, docs/MIDI.md), loaded with the game: [libADLMIDI](https://github.com/Wohlstand/libADLMIDI) 1.6.3, in `software/lib/opl3/adlmidi/` since 2026-10-29 (it was `adlmidi/` here): its MIDI sequencer, MIDI-to-OPL voice allocation and DOSBox's OPL3 emulator (DBOPL). LGPL-2.1 / GPL (`software/lib/opl3/adlmidi/LICENSE*.txt`). |
 | The files | [PhysicsFS](https://icculus.org/physfs/) 3.2, in `physfs/`: the core, the directory and HOG archivers only, and a platform of our own (`physfs_platform_hirav.c`). zlib licence (`physfs/LICENSE.txt`). |
 | The data | Parallax's, not free to give away, never committed (below). |
 
@@ -65,9 +65,9 @@ Every change to D1X is under `HIRAV` (55 files in `d1x/`), each speed change und
    (`u_mem.h`), texture lines touched in one run (`ntmap.cpp`). See
    [docs/Descent_Porting.md](../../../docs/Descent_Porting.md).
 
-libADLMIDI: six files, all `HIRAV_FAST` speed changes to DBOPL (two-operator channels,
-bulk `generate32`, baked rate tables in `dbopl_rates.h`) and one `std::abort()` for a
-`throw`. PhysicsFS: only the platform selection (`physfs_platforms.h`).
+libADLMIDI (in opl3.lib): six files, all `HIRAV_FAST` speed changes to DBOPL (two-operator
+channels, bulk `generate32`, baked rate tables in `dbopl_rates.h`) and one `std::abort()` for
+a `throw`. PhysicsFS: only the platform selection (`physfs_platforms.h`).
 
 ## The files
 
@@ -76,7 +76,7 @@ bulk `generate32`, baked rate tables in `dbopl_rates.h`) and one `std::abort()` 
 | `descent.cpp` | The frontend: the window, keys and pointer, the sound ring and its thread, the clock, the data folder, the test options. It implements `hirav/plat.h` and calls the game only to start it (`d1x_main`). |
 | `hirav/plat.h` | All the game's side and the frontend share: the clock, the picture, input, sound. Plain C. |
 | `hirav/sdl/`, `hirav/sdl_core.cpp` | The subset of SDL 1.2's interface D1X uses, ours (none of SDL's code): 8-bit surfaces, an event queue, the audio callback, `SDL_RWops` over memory, SDL_image's PCX reader. |
-| `hirav/music.cpp` | Descent's HMP songs through libADLMIDI on DBOPL, with the game's own instrument banks. |
+| `hirav/music.cpp` | Descent's HMP songs through opl3.lib (libADLMIDI on DBOPL), with the game's own instrument banks. |
 | `hirav/compat.cpp` | The C and C++ library the game and PhysicsFS call (stdio to the console, `vsnprintf`, `sscanf`, `strtod`, `<string.h>`, `<ctype.h>`, `<time.h>`, libstdc++'s out-of-line parts, libgcc's float/64-bit conversions). |
 | `hirav/sys.cpp`, `hirav/hv_sys.h` | Hira-V's files, clock and console for that library and PhysicsFS (freestanding, over libu). |
 | `hirav/dxxsconf.h` | What DXX-Rebirth's SConstruct would write, by hand. |
@@ -88,7 +88,7 @@ bulk `generate32`, baked rate tables in `dbopl_rates.h`) and one `std::abort()` 
 
 ## Building and installing
 
-`software/Makefile` (DESCENT) builds the game, libADLMIDI, PhysicsFS and `hirav/` into
+`software/Makefile` (DESCENT) builds the game, PhysicsFS and `hirav/` into
 `software/build_out/<config>/ports/Descent/libdescent.a`, and the frontend against it. The
 game's units are hosted C++23 (`-std=gnu++23 -funsigned-char`, `int32_t` as `int`), compiled
 against newlib's and libstdc++'s headers with neither linked; the frontend and `sys.cpp` are
@@ -154,7 +154,7 @@ audio thread every 4 ms under the game's audio lock, so it keeps playing while a
 loads.
 
 **The music**: each HMP song is turned into a MIDI file by D1X's `hmp2mid` and played by
-libADLMIDI on DBOPL at 48 kHz, with the instrument banks the DOS game loaded into an FM
+opl3.lib (libADLMIDI on DBOPL) at 48 kHz, with the instrument banks the DOS game loaded into an FM
 card: the pair `descent.sng` names for the song (the registered game), else `melodic.bnk`
 and `drum.bnk` (the shareware). A song plays its `.hmq` (the FM arrangement) where there is
 one, else its `.hmp`.
