@@ -42,7 +42,8 @@ static void decode_row(const grs_bitmap &bmp, std::array<color_palette_index, 64
 {
 	int offset=4+bmp.bm_h;
 
-	for (const uint_fast32_t b : std::span(&bmp.bm_data[4u], y))
+	// Hira-V: a row the clip got wrong must not walk the row table out of the program's memory.
+	for (const uint_fast32_t b : std::span(&bmp.bm_data[4u], y < bmp.bm_h ? y : uint_fast32_t(bmp.bm_h ? bmp.bm_h - 1 : 0)))
 		offset += b;
 	gr_rle_decode(&bmp.bm_data[offset], scale_rle_data.data(), rle_position_t{end(bmp), end(scale_rle_data)});
 }
@@ -339,7 +340,10 @@ static void scale_bitmap_c_rle(const grs_bitmap &source_bmp, grs_bitmap &dest_bm
 
 }
 
-#define FIND_SCALED_NUM(x,x0,x1,y0,y1) (fixmuldiv((x)-(x0),(y1)-(y0),(x1)-(x0))+(y0))
+// Hira-V: in 64 bits. A sprite right in front of the camera at 1080p spans more than 32767 pixels, and
+// (x1)-(x0) in a fix overflowed: a negative clipped v, a negative row, and decode_row reading off the
+// end of the program's memory.
+#define FIND_SCALED_NUM(x,x0,x1,y0,y1) (fix((int64_t((x))-(x0))*(int64_t((y1))-(y0))/(int64_t((x1))-(x0)))+(y0))
 
 // Scales bitmap, bp, into vertbuf[0] to vertbuf[1]
 void scale_bitmap(const grs_bitmap &bp, const std::array<grs_point, 3> &vertbuf, int orientation, grs_bitmap &dbp)
