@@ -63,7 +63,7 @@ Every change to D1X is under `HIRAV` (55 files in `d1x/`), each speed change und
 5. **Speed** (`HIRAV_FAST`): the 4-pixel perspective texture mapper, the cached masked RLE
    blits, the palette reload skipped when nothing changed, 32-byte aligned allocations
    (`u_mem.h`), texture lines touched in one run (`ntmap.cpp`). See
-   [docs/Descent_Porting.md](../../../docs/Descent_Porting.md).
+   [software/ports/Descent/docs/Descent_Porting.md](docs/Descent_Porting.md).
 
 libADLMIDI (in opl3.lib): `HIRAV_FAST` speed changes to DBOPL (two-operator channels, bulk
 `generate32`, baked rate tables in `dbopl_rates.h`), its read-only data for a pure library
