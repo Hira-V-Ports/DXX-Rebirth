@@ -117,9 +117,11 @@ int vsnprintf(char *out, size_t cap, const char *fmt, va_list ap)
 		}
 		int lng = 0;
 		while (*fmt == 'l' || *fmt == 'z' || *fmt == 'h' || *fmt == 'j' || *fmt == 't') { if (*fmt == 'l' || *fmt == 'j') ++lng; ++fmt; }
-		char tmp[48];
+		// A conversion is [sign or 0x][zeros][body]: the zeros (a precision's, or the '0' flag's up to
+		// the width) are counted, never stored, so %050d or %.60d need no room for them.
+		char pre[3], tmp[40];
+		size_t npre = 0, zeros = 0, len = 0;
 		const char *s = tmp;
-		size_t len = 0;
 		const char conv = *fmt;
 		if (conv == '%') { put('%'); continue; }
 		if (conv == 'c') { tmp[0] = char(va_arg(ap, int)); len = 1; }
@@ -149,12 +151,12 @@ int vsnprintf(char *out, size_t cap, const char *fmt, va_list ap)
 			size_t k = 0;
 			if (v || prec != 0)
 				do { rev[k++] = digits[v % base]; v /= base; } while (v);
-			if (neg) tmp[len++] = '-';
-			else if (plus && (conv == 'd' || conv == 'i')) tmp[len++] = '+';
-			else if (space && (conv == 'd' || conv == 'i')) tmp[len++] = ' ';
-			if (alt && base == 16 && k) { tmp[len++] = '0'; tmp[len++] = conv == 'X' ? 'X' : 'x'; }
-			for (int z = int(k); z < prec; ++z) tmp[len++] = '0';
-			if (zero && !left && prec < 0) while (len + k < size_t(width)) tmp[len++] = '0';
+			if (neg) pre[npre++] = '-';
+			else if (plus && (conv == 'd' || conv == 'i')) pre[npre++] = '+';
+			else if (space && (conv == 'd' || conv == 'i')) pre[npre++] = ' ';
+			if (alt && base == 16 && k) { pre[npre++] = '0'; pre[npre++] = conv == 'X' ? 'X' : 'x'; }
+			if (prec > 0 && size_t(prec) > k) zeros = size_t(prec) - k;
+			if (zero && !left && prec < 0 && npre + k < size_t(width)) zeros = size_t(width) - npre - k;
 			while (k) tmp[len++] = rev[--k];
 		}
 		else if (conv == 'f' || conv == 'F' || conv == 'g' || conv == 'e')
@@ -163,8 +165,8 @@ int vsnprintf(char *out, size_t cap, const char *fmt, va_list ap)
 			double v = va_arg(ap, double);
 			if (prec < 0) prec = 6;
 			if (prec > 9) prec = 9;
-			if (v < 0) { tmp[len++] = '-'; v = -v; }
-			else if (plus) tmp[len++] = '+';
+			if (v < 0) { pre[npre++] = '-'; v = -v; }
+			else if (plus) pre[npre++] = '+';
 			double scale = 1;
 			for (int i = 0; i < prec; ++i) scale *= 10;
 			unsigned long long fixed = (unsigned long long)(v * scale + 0.5);
@@ -173,7 +175,6 @@ int vsnprintf(char *out, size_t cap, const char *fmt, va_list ap)
 			size_t k = 0;
 			unsigned long long w = ip;
 			do { rev[k++] = char('0' + w % 10); w /= 10; } while (w);
-			if (zero && !left) while (len + k + (prec ? prec + 1 : 0) < size_t(width)) tmp[len++] = '0';
 			while (k) tmp[len++] = rev[--k];
 			if (prec)
 			{
@@ -181,11 +182,15 @@ int vsnprintf(char *out, size_t cap, const char *fmt, va_list ap)
 				unsigned long long d = (unsigned long long)scale / 10;
 				for (int i = 0; i < prec; ++i, d /= 10) tmp[len++] = char('0' + (fp / (d ? d : 1)) % 10);
 			}
+			if (zero && !left && npre + len < size_t(width)) zeros = size_t(width) - npre - len;
 		}
 		else { put('%'); if (conv) put(conv); else break; continue; }
-		if (!left) for (size_t i = len; i < size_t(width); ++i) put(' ');
+		const size_t all = npre + zeros + len;
+		if (!left) for (size_t i = all; i < size_t(width); ++i) put(' ');
+		for (size_t i = 0; i < npre; ++i) put(pre[i]);
+		for (size_t i = 0; i < zeros; ++i) put('0');
 		for (size_t i = 0; i < len; ++i) put(s[i]);
-		if (left) for (size_t i = len; i < size_t(width); ++i) put(' ');
+		if (left) for (size_t i = all; i < size_t(width); ++i) put(' ');
 	}
 	if (cap) out[n < cap ? n : cap - 1] = 0;
 	return int(n);
