@@ -1,0 +1,4 @@
+# DXX-Rebirth.app's words, in English. The window shows only the game; its title
+# is the game's.
+info.name        = DXX-Rebirth
+info.description = Descent on DXX-Rebirth's D1X engine, with the game's data in /sd/data/assets/descent/.

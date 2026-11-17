@@ -472,7 +472,7 @@ static int main(int argc, char *argv[])
 #if defined(HIRAV)
 	/* Hira-V: the HOG FIRST in the search path. Upstream appends it, so every
 	 * file the game opens is looked for in the write directory (the card's
-	 * /sd/config/Descent/) and the data folder (/net/data/assets/descent/) before the HOG
+	 * /sd/config/DXX-Rebirth/) and the data folder (/net/data/assets/descent/) before the HOG
 	 * that holds nearly all of them -- a stat, a failed open and a stat in
 	 * each, some 750 to reach the first level, every one a FAT directory walk
 	 * over the card's SPI or a round trip on /net. Files not in the HOG (the

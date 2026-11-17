@@ -2,7 +2,7 @@
 #define HIRAV_PLAT_H
 // plat.h -- what SDL (hirav/sdl_core.cpp) needs from the platform under it
 // (Hira-V; not part of DXX-Rebirth). Implemented by the frontend
-// (Descent/descent.cpp: the window manager, the audio ring, the clock) and by
+// (DXX-Rebirth/dxx-rebirth.cpp: the window manager, the audio ring, the clock) and by
 // the host reference (host/dxhost.cpp: a fixed clock, pictures and sound to
 // files). Plain C: the frontend is freestanding, the game hosted.
 #include <stdint.h>
@@ -60,7 +60,7 @@ int plat_poll(plat_event *e);      // 1 if *e is the next event, 0 if there is n
 
 // The game's controls (the system's: lib/libu/upadmap.hpp, docs/Gamepads.md "Game controls"):
 // each of these functions bound to a game controller's control and/or a key, the axes to a
-// controller's whole axes -- kept in /sd/config/Descent/controls.cfg (its defaults
+// controller's whole axes -- kept in /sd/config/DXX-Rebirth/controls.cfg (its defaults
 // controls.base.cfg), edited in the system's dialog. The game's kconfig reads them once a frame
 // (similar/main/kconfig.cpp, HIRAV): plat_controls_begin, plat_control_down / _axis for each,
 // plat_controls_end. The host reference (host/dxhost.cpp) gives the default keys alone.

@@ -1,8 +1,8 @@
-// descent -- Descent.app ("Descent"): DXX-Rebirth's D1X, Descent 1, in a
+// dxx-rebirth -- DXX-Rebirth.app: DXX-Rebirth's D1X engine playing Descent 1, in a
 // window, software-rendered at the game's own 320 x 200.
 //
-//   Descent                       the game, from the data in the settings' folders
-//   Descent -- ARGS...            ...with D1X's own arguments (descent -help lists them)
+//   DXX-Rebirth                   the game, from the data in the settings' folders
+//   DXX-Rebirth -- ARGS...        ...with D1X's own arguments (-help lists them)
 //
 // THE TEST OPTIONS (before any --), as the host reference (host/dxhost.cpp) has
 // them, so a run here can be held to it picture for picture:
@@ -10,7 +10,7 @@
 //   --input SCRIPT    keys by picture number: F:kp:KEY (pressed), F:kd:KEY,
 //                     F:ku:KEY, F:type:TEXT, comma-separated (dxhost.cpp's names);
 //                     @FILE: the script from that file
-//   --frames N        the report, "descent: done", and out, after N pictures
+//   --frames N        the report, "dxx-rebirth: done", and out, after N pictures
 //   --seconds N       ...or after N seconds
 //   --res=WxH         the size the game draws: 320x200 up to 1280x960, the width
 //                     a multiple of 4 (its menu changes it, and a drag of the window's
@@ -21,7 +21,7 @@
 //   --fixed-clock     the host's clock: 1/60 s a picture, and only what the
 //                     game sleeps besides
 //
-// THE GAME is D1X (Descent/d1x/, Descent/README.hira-v.md): written against
+// THE GAME is D1X (DXX-Rebirth/d1x/, DXX-Rebirth/README.hira-v.md): written against
 // SDL 1.2, which here is a subset of our own (hirav/sdl/, hirav/sdl_core.cpp)
 // over this file's few calls (hirav/plat.h): the window, the keys and the
 // pointer, the sound, the clock. The game runs its own loop and calls them;
@@ -30,17 +30,17 @@
 // THE DATA is Parallax's, not free to give away: descent.hog and descent.pig
 // from the shareware (1.4) or the registered game, in a `data` folder of the
 // settings. The game writes its own settings, pilots and saved games beside
-// this app's settings (/sd/config/Descent/).
+// this app's settings (/sd/config/DXX-Rebirth/).
 //
 // THE CONTROLS are the system's (lib/libu/upadmap.hpp; docs/Gamepads.md "Game controls"): the
 // game's flying functions -- its keyboard ones, and six axes (pitch, turn, slide, bank, throttle)
-// -- each bound to a game controller's control and/or a key, in /sd/config/Descent/controls.cfg
+// -- each bound to a game controller's control and/or a key, in /sd/config/DXX-Rebirth/controls.cfg
 // (until the dialog makes it, controls.base.cfg: D1X's default keys). Its Options > Controls >
 // "Game controls..." opens the system's dialog (D1X's own key, joystick and weapon-key menus are
 // gone). The game's kconfig reads them once a frame (hirav/plat.h, plat_controls_*); the mouse
 // stays the game's.
 //
-// THE SETTINGS, /sd/config/Descent/app.cfg over app.base.cfg (ucfg):
+// THE SETTINGS, /sd/config/DXX-Rebirth/app.cfg over app.base.cfg (ucfg):
 //
 //   data = /net/data/assets/descent/ where descent.hog is; one line a folder, in order
 //
@@ -97,7 +97,7 @@ constexpr u32 kRing = 4096;               // frames (left/right pairs): 5 displa
 constexpr u32 kAhead = 3;                 // display frames of sound kept in the ring
 constexpr u32 kPath = 256;
 
-void say(const char *s) { Line().s("descent: ").s(s).out(); }
+void say(const char *s) { Line().s("dxx-rebirth: ").s(s).out(); }
 void close_all();
 
 // ---------------------------------------------------------------------------
@@ -114,7 +114,7 @@ pacer::Frames g_frames;                   // its buffers and the pace (apps/comm
 const Args *g_args = nullptr;             // umain's: --size, --res
 i32  g_gw = 0, g_gh = 0;                  // the game's picture
 i32  g_ox = 0, g_oy = 0;                  // where it is in the client
-char g_title[usys::kTitleMax] = "Descent";
+char g_title[usys::kTitleMax] = "DXX-Rebirth";   // until the game sets its own ("D1X-Rebirth ...")
 ucfg::Cfg g_config;
 ucfg::State *g_state = nullptr;
 
@@ -386,7 +386,7 @@ bool make_canvas(i32 w, i32 h)
 {
     usys::WmCanvas cq{};
     cq.w = u32(w); cq.h = u32(h); cq.flags = usys::WM_INDEXED8; cq.buffers = kBuffers;
-    if (!g_pic.canvas(cq, "descent")) return false;
+    if (!g_pic.canvas(cq, "dxx-rebirth")) return false;
     g_canvas = reinterpret_cast<u8 *>(uintptr_t(cq.canvas));
     g_canvas_id = cq.canvas;
     g_stride = cq.stride;
@@ -404,7 +404,7 @@ bool open_window(i32 w, i32 h)
     req.bg = 0xFF000000u;                                           // the filler round the picture while it is resized
     req.flags = usys::WM_FRAME_EVENTS;                              // the pace's (pacer.hpp)
     g_pic.game = true;                                              // a drag asks for another resolution
-    if (!g_pic.open(req, u32(w), u32(h), *g_state, *g_args, "descent")) return false;
+    if (!g_pic.open(req, u32(w), u32(h), *g_state, *g_args, "dxx-rebirth")) return false;
     g_win = g_pic.win;
     if (!make_canvas(w, h)) return false;
     wm_title(g_win, ustr(g_title));
@@ -432,7 +432,7 @@ bool open_window(i32 w, i32 h)
                 if (v < canvas) canvas = v;
             }
             memset(g_canvas + (kBuffers - 1) * room, 0, kProbe);
-            Line().s("descent: 32 KiB copied heap to heap in ").d(heap).s(" us, heap to canvas in ").d(canvas).s(" us").out();
+            Line().s("dxx-rebirth: 32 KiB copied heap to heap in ").d(heap).s(" us, heap to canvas in ").d(canvas).s(" us").out();
         }
         free(a);
         free(c);
@@ -462,11 +462,11 @@ void close_all()
         g_win = -1;
     }
     if (const u32 n = g_level_pictures)
-        Line().s("descent: level ").d(n).s(" pictures: logic ").d(u32(g_level_us[HIRAV_PHASE_LOGIC] / n))
+        Line().s("dxx-rebirth: level ").d(n).s(" pictures: logic ").d(u32(g_level_us[HIRAV_PHASE_LOGIC] / n))
               .s(" 3D ").d(u32(g_level_us[HIRAV_PHASE_3D] / n)).s(" 2D ").d(u32(g_level_us[HIRAV_PHASE_2D] / n))
               .s(" copy ").d(u32(g_level_us[HIRAV_PHASES] / n)).s(" us").out();
     if (g_presents)
-        Line().s("descent: ").d(g_presents).s(" pictures, the game ").d(u32(g_game_us / g_presents))
+        Line().s("dxx-rebirth: ").d(g_presents).s(" pictures, the game ").d(u32(g_game_us / g_presents))
               .s(" us each, the copy ").d(u32(g_copy_us / g_presents)).s(" us, ").d(g_frames.waits).s(" waits for the display, ")
               .d(g_frames.replaced).s(" replaced unseen, ").d(g_frames.late_count).s(" late").out();
 }
@@ -667,10 +667,10 @@ int plat_res_wanted(int *w, int *h)
 int plat_res(int *w, int *h)
 {
     i32 rw = 0, rh = 0;
-    if (!g_args || !picture::res(*g_args, g_state, rw, rh, "descent")) return 0;
+    if (!g_args || !picture::res(*g_args, g_state, rw, rh, "dxx-rebirth")) return 0;
     if (!SDL_VideoModeOK(rw, rh, 8, 0))
     {
-        Line().s("descent: --res: 320x200 to 1280x960, the width a multiple of 4, not ").d(u32(rw)).c('x').d(u32(rh)).out();
+        Line().s("dxx-rebirth: --res: 320x200 to 1280x960, the width a multiple of 4, not ").d(u32(rw)).c('x').d(u32(rh)).out();
         return 0;
     }
     *w = rw;
@@ -721,12 +721,12 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
     const u32 span = us_between(g_span_start, clock());
     if (span >= 5000000u)
     {
-        Line().s("descent: ").d(g_span_pictures).s(" pictures in ").d(span / 1000u).s(" ms: the game ")
+        Line().s("dxx-rebirth: ").d(g_span_pictures).s(" pictures in ").d(span / 1000u).s(" ms: the game ")
               .d(u32(g_span_game_us / g_span_pictures)).s(" us a picture (max ").d(g_span_max_us).s("), waits for the display ")
               .d(u32(g_span_wait_us / 1000u)).s(" ms, sleeps ").d(g_span_sleeps).s(" for ").d(u32(g_span_sleep_us / 1000u))
               .s(" ms").out();
         const u32 n = g_span_pictures;
-        Line().s("descent:   a picture: frame wait ").d(u32(hirav_phase_us[HIRAV_PHASE_WAIT] / n)).s(" us, logic ")
+        Line().s("dxx-rebirth:   a picture: frame wait ").d(u32(hirav_phase_us[HIRAV_PHASE_WAIT] / n)).s(" us, logic ")
               .d(u32(hirav_phase_us[HIRAV_PHASE_LOGIC] / n)).s(", 3D ").d(u32(hirav_phase_us[HIRAV_PHASE_3D] / n))
               .s(", 2D ").d(u32(hirav_phase_us[HIRAV_PHASE_2D] / n)).s(", copy ").d(u32(g_span_copy_us / n)).out();
         for (u64 &p : hirav_phase_us) p = 0;
@@ -779,8 +779,8 @@ void plat_controls_end(void) { if (g_controls) g_controls->end_frame(); }
 void plat_controls_release(void) { if (g_controls) g_controls->all_up(); }
 void plat_controls_dialog(void)
 {
-    if (g_controls && g_controls->open_dialog("Descent", nullptr, 0) <= 0)
-        Line().s("descent: the controls dialog would not start").out();
+    if (g_controls && g_controls->open_dialog("DXX-Rebirth", nullptr, 0) <= 0)
+        Line().s("dxx-rebirth: the controls dialog would not start").out();
 }
 
 int plat_poll(plat_event *e)
@@ -836,7 +836,7 @@ int plat_audio_open(int rate, int channels)
     ao.volume = usys::AUDIO_UNITY;
     ao.pan = 0;
     g_stream = audio_open(&ao);
-    if (g_stream < 0) { Line().s("descent: no sound: ").d(g_stream).out(); return -1; }
+    if (g_stream < 0) { Line().s("dxx-rebirth: no sound: ").d(g_stream).out(); return -1; }
     g_per = ao.per_frame ? ao.per_frame : 800;
     return 0;
 }
@@ -897,7 +897,7 @@ void plat_audio_start(void (*service)(void))
     g_audio_quit = false;
     g_audio_done = false;
     g_audio_thread = thread_spawn(audio_thread, 0, kAudioStack) >= 0;
-    if (!g_audio_thread) Line().s("descent: no audio thread; the sound is filled from the game's").out();
+    if (!g_audio_thread) Line().s("dxx-rebirth: no audio thread; the sound is filled from the game's").out();
 }
 
 }  // extern "C"
@@ -915,18 +915,18 @@ int umain(const Args &args)
         return 1;
     }
     // The game writes where its program is: tell it it is in our settings' folder.
-    const char *dir = "/sd/config/Descent/";
-    if (!exists("/sd/config/Descent")) dir = "/net/config/Descent/";
+    const char *dir = "/sd/config/DXX-Rebirth/";
+    if (!exists("/sd/config/DXX-Rebirth")) dir = "/net/config/DXX-Rebirth/";
     cat(prog, kPath, dir, "d1x-rebirth");
-    Line().s("descent: data ").s(data).s(", the game's own files in ").s(dir).out();
+    Line().s("dxx-rebirth: data ").s(data).s(", the game's own files in ").s(dir).out();
 
     // The controls: controls.cfg beside the game's files, or its base until the dialog makes it.
     static char controls[kPath];
     cat(controls, kPath, dir, "controls.cfg");
     g_controls = new upadmap::Input();
     g_controls->begin(controls, kControls, PLAT_CTL_COUNT, 1);
-    if (!g_controls->load()) Line().s("descent: controls: neither ").s(controls).s(" nor its .base.cfg -- no keys").out();
-    Line().s("descent: image at ").x(u32(uintptr_t(__image_start))).out();
+    if (!g_controls->load()) Line().s("dxx-rebirth: controls: neither ").s(controls).s(" nor its .base.cfg -- no keys").out();
+    Line().s("dxx-rebirth: image at ").x(u32(uintptr_t(__image_start))).out();
 
     // D1X's arguments: after a "--", passed on as they are
     static char words[24][kPath];
@@ -955,7 +955,7 @@ int umain(const Args &args)
                 u32 &v = word[2] == 'f' ? g_stop_after : g_stop_seconds;
                 for (const char *d = n; *d >= '0' && *d <= '9'; ++d) v = v * 10 + u32(*d - '0');
             }
-            else { Line().s("descent: what is ").s(word).s("? (--input SCRIPT, --frames N, --seconds N, --size=..., --res=WxH, --fixed-clock, -- D1X's own)").out(); return 2; }
+            else { Line().s("dxx-rebirth: what is ").s(word).s("? (--input SCRIPT, --frames N, --seconds N, --size=..., --res=WxH, --fixed-clock, -- D1X's own)").out(); return 2; }
             continue;
         }
         cat(words[argc], kPath, word);

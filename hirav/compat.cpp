@@ -68,11 +68,11 @@ int *__errno(void) { return &s_errno; }
 void __assert_func(const char *file, int line, const char *func, const char *expr)
 {
 	char buf[192];
-	snprintf(buf, sizeof buf, "descent: assertion failed: %s (%s:%d, %s)", expr, file, line, func ? func : "");
+	snprintf(buf, sizeof buf, "dxx-rebirth: assertion failed: %s (%s:%d, %s)", expr, file, line, func ? func : "");
 	fatal(buf);
 }
 
-void abort(void) { fatal("descent: abort()"); }
+void abort(void) { fatal("dxx-rebirth: abort()"); }
 void exit(int code) { hv_exit(code); }
 
 // stdout is _impure_ptr->_stdout: there must be one, though nothing here
@@ -647,15 +647,15 @@ unsigned __sync_sub_and_fetch_4(volatile void *p, unsigned v) { return __sync_ad
  */
 namespace std {
 
-[[noreturn]] void __throw_bad_alloc() { fatal("descent: out of memory"); }
-[[noreturn]] void __throw_bad_array_new_length() { fatal("descent: out of memory (array length)"); }
-[[noreturn]] void __throw_bad_cast() { fatal("descent: bad cast"); }
+[[noreturn]] void __throw_bad_alloc() { fatal("dxx-rebirth: out of memory"); }
+[[noreturn]] void __throw_bad_array_new_length() { fatal("dxx-rebirth: out of memory (array length)"); }
+[[noreturn]] void __throw_bad_cast() { fatal("dxx-rebirth: bad cast"); }
 [[noreturn]] void __throw_length_error(const char *s) { fatal(s); }
 [[noreturn]] void __throw_logic_error(const char *s) { fatal(s); }
 [[noreturn]] void __throw_out_of_range(const char *s) { fatal(s); }
 [[noreturn]] void __throw_out_of_range_fmt(const char *s, ...) { fatal(s); }
 [[noreturn]] void __throw_invalid_argument(const char *s) { fatal(s); }
-[[noreturn]] void __throw_bad_function_call() { fatal("descent: bad function call"); }
+[[noreturn]] void __throw_bad_function_call() { fatal("dxx-rebirth: bad function call"); }
 
 // basic_string<char>'s members, which libstdc++ keeps out of line
 template class basic_string<char>;

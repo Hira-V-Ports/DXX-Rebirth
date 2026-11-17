@@ -1,5 +1,5 @@
 // sys_host.c -- hirav/hv_sys.h over POSIX, for the host reference (Hira-V;
-// not part of DXX-Rebirth). Descent.app has the same calls over Hira-V's
+// not part of DXX-Rebirth). DXX-Rebirth.app has the same calls over Hira-V's
 // (hirav/sys.cpp).
 #include <dirent.h>
 #include <fcntl.h>

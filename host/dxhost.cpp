@@ -1,9 +1,9 @@
-// dxhost.cpp -- the host reference: the game as Descent.app builds it, on a
+// dxhost.cpp -- the host reference: the game as DXX-Rebirth.app builds it, on a
 // fixed clock, with no window (Hira-V; not part of DXX-Rebirth). hirav/plat.h
 // over files: each present is a display frame, 1/60 s of the clock; nothing
 // else moves the clock but SDL_Delay. The game is the same code as on Hira-V
 // (the same SDL subset, PhysFS and C library calls), so the pictures and
-// sound it makes here are what Descent.app makes, frame for frame -- and every
+// sound it makes here are what DXX-Rebirth.app makes, frame for frame -- and every
 // speed change in the port is held to `make ref`'s build (no HIRAV_FAST),
 // which takes upstream's code paths.
 //
@@ -268,7 +268,7 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
 void plat_title(const char *) { }
 void plat_cursor(int) { }
 
-// The game controls: the default keys (Descent's controls.base.cfg's) over the keys the script
+// The game controls: the default keys (DXX-Rebirth.app's controls.base.cfg's) over the keys the script
 // holds -- the game's own picture of them; no game controllers here.
 bool g_held[SDLK_LAST], g_tapped[SDLK_LAST];
 
