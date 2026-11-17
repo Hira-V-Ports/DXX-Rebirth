@@ -3,7 +3,7 @@
 // SDL.h -- the part of SDL 1.2's interface DXX-Rebirth's software build uses
 // (Hira-V; not SDL, and none of its code). The game is written against SDL;
 // here SDL is just the platform's interface: these declarations, implemented
-// once for Hira-V by the frontend (Descent/descent.cpp: the window manager,
+// once for Hira-V by the frontend (DXX-Rebirth/dxx-rebirth.cpp: the window manager,
 // the audio ring, the clock) and once for the host reference
 // (host/dxhost.cpp: POSIX, a fixed clock, pictures to files). Names and
 // meanings are SDL 1.2's; the values of the key symbols are this file's own

@@ -1,8 +1,8 @@
-# Porting Descent to Hira-V: what we learned
+# Porting DXX-Rebirth (Descent) to Hira-V: what we learned
 
-DXX-Rebirth's D1X (Descent 1) runs on Hira-V as `Descent.app`: software-rendered at
+DXX-Rebirth's D1X (Descent 1) runs on Hira-V as `DXX-Rebirth.app`: software-rendered at
 320×200, with its own sound and its HMP music on an emulated OPL3. The code and its README
-are in [`software/ports/Descent/`](../README.hira-v.md). Commits:
+are in [`software/ports/DXX-Rebirth/`](../README.hira-v.md). Commits:
 `e08f1795` (the port), `a4392812` (the 2D phase), `f4f21dd4` (each song's banks, the HOG
 first), all 2026-10-19; later `a136aadc` (the window manager's magnify), `6fa60e6a` (USB
 usages), `f8efa0e1` (the move from `payload/Descent/`), `0204fd29` (data folders).
@@ -31,7 +31,7 @@ configuration. Nothing of SDL is taken. The port has four layers:
   key and button state, the audio callback, `SDL_RWops` over memory, SDL_image's PCX
   reader. It is the same on Hira-V and on the host, so the two run the game the same way.
 - **the platform**, `hirav/plat.h`: the few calls under that SDL (the clock, the picture,
-  input, sound), plain C. `descent.cpp` implements them on Hira-V; `host/dxhost.cpp` on
+  input, sound), plain C. `dxx-rebirth.cpp` implements them on Hira-V; `host/dxhost.cpp` on
   the host.
 - **the files and C library**: PhysicsFS 3.2 (`physfs/`: the directory and HOG archivers
   only, with a platform of our own) over `hirav/hv_sys.h`; `hirav/compat.cpp` for the C
@@ -129,7 +129,7 @@ into seconds since 1970) and `host/sys_host.c` over POSIX.
 folders (`/net/data/assets/descent/` then `/sd/data/assets/descent/` with none set,
 `0204fd29`; `/sd/descent/` and `/net/descent/` before that) and passes the first to the
 game as `-hogdir`. A process has no current folder, and the game writes beside its
-program, so it is told its program is `/sd/config/Descent/d1x-rebirth` (or under
+program, so it is told its program is `/sd/config/DXX-Rebirth/d1x-rebirth` (or under
 `/net/config/` if the card has no such folder): its `descent.cfg`, pilots and saves land
 beside the app's own settings.
 
@@ -257,7 +257,7 @@ microseconds in four phases: the frame timer's wait, the game's logic, the 3D vi
 2D (cockpit, gauges, HUD), added up in `game.cpp` and `gamerend.cpp` (the view's time taken
 out of what `game.cpp` counts as 2D). The frontend prints them every 5 s and, at exit, one
 line averaging every level picture (one whose view took any time):
-`descent: level N pictures: logic . 3D . 2D . copy . us`. A timing run reads that line: the
+`dxx-rebirth: level N pictures: logic . 3D . 2D . copy . us`. A timing run reads that line: the
 5 s lines are often garbled on the console (`a4392812`).
 
 **The board timing recipe** is built from the test options: `--fixed-clock` (the host's
@@ -315,10 +315,10 @@ X280, which traps misaligned accesses, the kernel emulates them
 ## 7. Holding every change to upstream
 
 `host/` builds the same game sources, the same PhysicsFS and the same SDL subset for the
-host (`make -C software/ports/Descent/host`, GCC 16 by default), with `dxhost.cpp` in place
+host (`make -C software/ports/DXX-Rebirth/host`, GCC 16 by default), with `dxhost.cpp` in place
 of the frontend:
 
-- `dxhost`: the port as `Descent.app` has it (`HIRAV_FAST`);
+- `dxhost`: the port as `DXX-Rebirth.app` has it (`HIRAV_FAST`);
 - `dxhost-ref` (`make ... ref`): without `HIRAV_FAST`, upstream's code paths (with the
   `HIRAV` definitions, such as the 4-pixel texture mapper).
 
@@ -376,7 +376,7 @@ settings and pilot are saved as they change. No joystick (`DXX_MAX_JOYSTICKS 0`)
 
 - **The board's figures**: it works on the Tang (2026-10-26), but no timing has been taken
   since the move to `software/ports/` (`f8efa0e1`) and the USB-usage keys (`6fa60e6a`).
-- **An emulator test** like `emu/tests/quicknes.sh`, holding `Descent.app` to `dxhost`
+- **An emulator test** like `emu/tests/quicknes.sh`, holding `DXX-Rebirth.app` to `dxhost`
   frame by frame, and a committed comparison script for `dxhost` against `dxhost-ref`.
 - **The 2D phase**: the cockpit's redraw (~0.8 ms) and the gauges' (~0.8 ms) are most of
   the 1.88 ms left (`a4392812`).

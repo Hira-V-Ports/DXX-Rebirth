@@ -1,4 +1,4 @@
-# Descent.app: the red DESCENT wordmark's D, a mine tunnel behind it
+# DXX-Rebirth.app (the game Descent): the red DESCENT wordmark's D, a mine tunnel behind it
 R = #d02818
 O = #f06030
 D = #6a1008

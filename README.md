@@ -1,26 +1,26 @@
-# Descent
+# DXX-Rebirth (Descent)
 
-`Descent.app`: Parallax's Descent (1995), DXX-Rebirth's D1X with a Hira-V platform layer. How it
-was ported and its internals: [README.hira-v.md](README.hira-v.md). Source: `descent.cpp` (the
+`DXX-Rebirth.app`: Parallax's Descent (1995), DXX-Rebirth's D1X with a Hira-V platform layer. How it
+was ported and its internals: [README.hira-v.md](README.hira-v.md). Source: `dxx-rebirth.cpp` (the
 window, keys, sound, clock), `hirav/` (D1X's SDL subset and `plat.h`), `d1x/` (upstream, with
 `HIRAV` changes), `host/dxhost.cpp` (the host reference).
 
 ```
-Descent                      the game, from the data in the settings' folders
-Descent -- ARGS...           ...with D1X's own arguments
+DXX-Rebirth                  the game, from the data in the settings' folders
+DXX-Rebirth -- ARGS...       ...with D1X's own arguments
 ```
 
 ## Settings
 
-`/sd/config/Descent/app.cfg` over `app.base.cfg`: `data` (folders `descent.hog` and
+`/sd/config/DXX-Rebirth/app.cfg` over `app.base.cfg`: `data` (folders `descent.hog` and
 `descent.pig` are looked for in). The game keeps its own settings, pilots and saved games
 beside them.
 
 ## The controls
 
-Descent's flying is the system's game controls (docs/Gamepads.md, "Descent"): its 35 button
+Descent's flying is the system's game controls (docs/Gamepads.md, "DXX-Rebirth (Descent)"): its 35 button
 functions and 6 axes, each bound to a key and/or a game controller's control, in
-`/sd/config/Descent/controls.cfg` over `controls.base.cfg`. **Options > Controls > Game
+`/sd/config/DXX-Rebirth/controls.cfg` over `controls.base.cfg`. **Options > Controls > Game
 controls...** opens the Controls dialog, in place of D1X's own keyboard and weapon-key menus.
 
 | Functions | Default keys |

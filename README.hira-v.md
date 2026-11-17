@@ -1,14 +1,14 @@
-# Descent on Hira-V
+# DXX-Rebirth (Descent) on Hira-V
 
-`Descent.app`: Descent 1 in a window. DXX-Rebirth's D1X, software-rendered at the
+`DXX-Rebirth.app`: Descent 1 in a window, on DXX-Rebirth's D1X engine, software-rendered at the
 game's own 320×200, with its music played on an emulated OPL3, as a DOS FM card
 played it.
 
 ```
-Descent                     the game, from the data in the settings' folders
-Descent -- ARGS...          ...with D1X's own arguments (Descent -- -help lists them)
-Descent --res=640x480       the game drawn at that size (320x200 to 1280x960; kept in state.cfg)
-Descent --size=2:1          the window opened at that scale (--size=WxH, --size=I:O, --size=auto)
+DXX-Rebirth                 the game, from the data in the settings' folders
+DXX-Rebirth -- ARGS...      ...with D1X's own arguments (DXX-Rebirth -- -help lists them)
+DXX-Rebirth --res=640x480   the game drawn at that size (320x200 to 1280x960; kept in state.cfg)
+DXX-Rebirth --size=2:1      the window opened at that scale (--size=WxH, --size=I:O, --size=auto)
 ```
 
 ## Status
@@ -17,11 +17,11 @@ Descent --size=2:1          the window opened at that scale (--size=WxH, --size=
 - **The Tang** (A25, RV32): built (`DYN_APPS` in `software/Makefile`). The speed figures
   in the commits (`e08f1795`, `a4392812`; [Speed](#speed)) are board measurements from
   when it was ported (2026-10-19). None has been taken since the port moved
-  (`payload/Descent/` → `software/ports/Descent/`, `f8efa0e1`) and its keys went to USB
+  (`payload/Descent/` → `software/ports/Descent/`, `f8efa0e1`; renamed `software/ports/DXX-Rebirth/` since) and its keys went to USB
   usages (`6fa60e6a`).
 - **The Blackhole** (X280, RV64): built ("Both machines build every port", `f8efa0e1`);
   no speed figures taken there.
-- No emulator test (`emu/tests/` has none for Descent). Each speed change is held to the
+- No emulator test (`emu/tests/` has none for DXX-Rebirth). Each speed change is held to the
   host reference instead ([Testing](#testing)).
 
 ## Where it came from
@@ -33,8 +33,8 @@ Descent --size=2:1          the window opened at that scale (--size=WxH, --size=
 | The files | [PhysicsFS](https://icculus.org/physfs/) 3.2, in `physfs/`: the core, the directory and HOG archivers only, and a platform of our own (`physfs_platform_hirav.c`). zlib licence (`physfs/LICENSE.txt`). |
 | The data | Parallax's, not free to give away, never committed (below). |
 
-`Descent.app` links D1X statically, so as a whole it is GPL-3; the bundle says
-"Parallax non-commercial, GPL-3" (`Descent.app/info.cfg`).
+`DXX-Rebirth.app` links D1X statically, so as a whole it is GPL-3; the bundle says
+"Parallax non-commercial, GPL-3" (`DXX-Rebirth.app/info.cfg`).
 
 ### Local changes
 
@@ -63,7 +63,7 @@ Every change to D1X is under `HIRAV` (55 files in `d1x/`), each speed change und
 5. **Speed** (`HIRAV_FAST`): the 4-pixel perspective texture mapper, the cached masked RLE
    blits, the palette reload skipped when nothing changed, 32-byte aligned allocations
    (`u_mem.h`), texture lines touched in one run (`ntmap.cpp`). See
-   [software/ports/Descent/docs/Descent_Porting.md](docs/Descent_Porting.md).
+   [software/ports/DXX-Rebirth/docs/DXX-Rebirth_Porting.md](docs/DXX-Rebirth_Porting.md).
 
 libADLMIDI (in opl3.lib): `HIRAV_FAST` speed changes to DBOPL (two-operator channels, bulk
 `generate32`, baked rate tables in `dbopl_rates.h`), its read-only data for a pure library
@@ -74,7 +74,7 @@ libADLMIDI (in opl3.lib): `HIRAV_FAST` speed changes to DBOPL (two-operator chan
 
 | File | What |
 |---|---|
-| `descent.cpp` | The frontend: the window, keys and pointer, the sound ring and its thread, the clock, the data folder, the test options. It implements `hirav/plat.h` and calls the game only to start it (`d1x_main`). |
+| `dxx-rebirth.cpp` | The frontend: the window, keys and pointer, the sound ring and its thread, the clock, the data folder, the test options. It implements `hirav/plat.h` and calls the game only to start it (`d1x_main`). |
 | `hirav/plat.h` | All the game's side and the frontend share: the clock, the picture, input, sound. Plain C. |
 | `hirav/sdl/`, `hirav/sdl_core.cpp` | The subset of SDL 1.2's interface D1X uses, ours (none of SDL's code): 8-bit surfaces, an event queue, the audio callback, `SDL_RWops` over memory, SDL_image's PCX reader. |
 | `hirav/music.cpp` | Descent's HMP songs through opl3.lib (libADLMIDI on DBOPL), with the game's own instrument banks. |
@@ -85,24 +85,24 @@ libADLMIDI (in opl3.lib): `HIRAV_FAST` speed changes to DBOPL (two-operator chan
 | `hirav/net.cpp`, `hirav/net/` | Sockets that never open: the UDP game builds, and its menus say the network cannot be reached. |
 | `physfs/physfs_platform_hirav.c` | PhysicsFS's platform, over `hv_sys.h`. |
 | `host/` | The host reference: `dxhost.cpp`, `sys_host.c` (POSIX `hv_sys.h`), its `Makefile`. |
-| `Descent.app/`, `icon.txt` | The bundle's skeleton and its icon. |
+| `DXX-Rebirth.app/`, `icon.txt` | The bundle's skeleton and its icon. |
 
 ## Building and installing
 
 `software/Makefile` (DESCENT) builds the game, PhysicsFS and `hirav/` into
-`software/build_out/<config>/ports/Descent/libdescent.a`, and the frontend against it. The
+`software/build_out/<config>/ports/DXX-Rebirth/libdxx-rebirth.a`, and the frontend against it. The
 game's units are hosted C++23 (`-std=gnu++23 -funsigned-char`, `int32_t` as `int`), compiled
 against newlib's and libstdc++'s headers with neither linked; the frontend and `sys.cpp` are
 freestanding, like every app. kconfig's menu links (`gen/kconfig.udlr.h`) are generated from
 its own table by upstream's `generate-kconfig-udlr.py`, as SCons does. The app is a dynamic
 program.
 
-The built bundle is `build_out/<config>/ports/Descent/Descent.app`, and its zar form
-`build_out/<config>/apps/packed/Descent.app`, which the installs put on a volume
+The built bundle is `build_out/<config>/ports/DXX-Rebirth/DXX-Rebirth.app`, and its zar form
+`build_out/<config>/apps/packed/DXX-Rebirth.app`, which the installs put on a volume
 (`BUNDLE_FORM=zar`, the default; `BUNDLE_FORM=dir` for the folder): `make install-apps
 DEST=<volume>` copies it to `DEST/apps/`; `make disk` stages it in `/apps` of
 `software/disk_out/<config>/`. Its base settings are
-`software/disk/config/Descent/app.base.cfg`. Bundle figures (`info.cfg`): stack 256K (min
+`software/disk/config/DXX-Rebirth/app.base.cfg`. Bundle figures (`info.cfg`): stack 256K (min
 256K, max 512K), heap 32M (min 24M, max 48M); the program asks for a 256 KiB stack and a
 32 MiB heap.
 
@@ -113,15 +113,15 @@ missions, demos, pilots, saves): `descent.hog` and `descent.pig` from the sharew
 or the registered game, with any missions beside them. The app looks for `descent.hog` in
 each `data` folder of the settings, in order, and takes the first that has it; with no
 `data` line, `/net/data/assets/descent/` then `/sd/data/assets/descent/`
-(`descent.cpp` `find_data`). `software/disk/data/assets` is a committed link to the assets
+(`dxx-rebirth.cpp` `find_data`). `software/disk/data/assets` is a committed link to the assets
 kept outside the repository; `make disk` stages through it. The folder found is passed to
 the game as `-hogdir`.
 
 The game writes its own files (`descent.cfg`, pilots, saved games) where it thinks it is:
-it is told it is in `/sd/config/Descent/`, or `/net/config/Descent/` if there is no such
+it is told it is in `/sd/config/DXX-Rebirth/`, or `/net/config/DXX-Rebirth/` if there is no such
 folder on the card.
 
-## Settings: `/sd/config/Descent/app.cfg` over `app.base.cfg`
+## Settings: `/sd/config/DXX-Rebirth/app.cfg` over `app.base.cfg`
 
 ```
 data = /net/data/assets/descent/   where descent.hog is; one line a folder, in order
@@ -162,9 +162,9 @@ one, else its `.hmp`.
 
 **Keys** go by position (USB usage) to the SDL keys D1X knows, for its menus and its own
 keys (F-keys, Esc); any layout works. Pause is a key of its own.
-**Flying** is the system's game controls (docs/Gamepads.md, "Descent"): 35 button functions
+**Flying** is the system's game controls (docs/Gamepads.md, "DXX-Rebirth (Descent)"): 35 button functions
 (D1X's keyboard list and its weapon keys) and 6 axes, each bound to a key and/or a game controller's control, in
-`/sd/config/Descent/controls.cfg` (its defaults, D1X's keys, `controls.base.cfg`). Options >
+`/sd/config/DXX-Rebirth/controls.cfg` (its defaults, D1X's keys, `controls.base.cfg`). Options >
 Controls > "Game controls..." opens the system's dialog in place of D1X's keyboard menu; the
 game reads them once a frame (`similar/main/kconfig.cpp` under `HIRAV`, `hirav/plat.h`
 `plat_controls_*`). The pointer is passed to the game in picture coordinates. Losing focus
@@ -183,7 +183,7 @@ picture:
 --input SCRIPT    keys by picture number: F:kp:KEY (down, up two pictures later), F:kd:KEY,
                   F:ku:KEY, F:type:TEXT (a key every four pictures, | a RETURN), comma-separated;
                   @FILE reads the script from a file (a command line is 200 bytes at most)
---frames N        the report, "descent: done", and out, after N pictures
+--frames N        the report, "dxx-rebirth: done", and out, after N pictures
 --seconds N       ...or after N seconds
 --fixed-clock     the host's clock: 1/60 s a picture, and only what the game sleeps besides
 --res=WxH         the size the game draws
@@ -198,7 +198,7 @@ f1`-`f12 kp8 kp2 kp4 kp6 pgup pgdn`, or the character itself.
 At window open the console says what 32 KiB costs to copy heap to heap and heap to canvas.
 Every 5 s it gives the pictures, the game's time a picture, the waits for a buffer and the
 sleeps, and a picture's frame wait, logic, 3D, 2D and copy. At exit it gives one line for
-the whole run's level pictures, `descent: level N pictures: logic . 3D . 2D . copy . us`:
+the whole run's level pictures, `dxx-rebirth: level N pictures: logic . 3D . 2D . copy . us`:
 the one a timing run reads, since the 5 s lines are often garbled on the console
 (`a4392812`).
 
@@ -209,9 +209,9 @@ cockpit's redraw ~0.8 ms and the gauges' ~0.8 ms (`a4392812`). Menus: a frame, f
 
 ## Testing
 
-The host reference, `host/` (`make -C software/ports/Descent/host`, GCC 16 by default):
+The host reference, `host/` (`make -C software/ports/DXX-Rebirth/host`, GCC 16 by default):
 
-- `dxhost`: the game as `Descent.app` builds it (`HIRAV_FAST`);
+- `dxhost`: the game as `DXX-Rebirth.app` builds it (`HIRAV_FAST`);
 - `dxhost-ref` (`make ... ref`): without `HIRAV_FAST`, upstream's code paths.
 
 `dxhost DATA_DIR FRAMES [OUT]` runs the game headless on a fixed clock (each present 1/60 s,

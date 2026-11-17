@@ -1,9 +1,9 @@
 # host/Makefile -- the host reference (Hira-V; not part of DXX-Rebirth): the
-# same game sources, the same PhysFS and the same SDL subset as Descent.app,
+# same game sources, the same PhysFS and the same SDL subset as DXX-Rebirth.app,
 # built for this computer with host/dxhost.cpp in place of the frontend.
 #
-#   make -C Descent/host            dxhost       the port as Descent.app has it
-#   make -C Descent/host ref        dxhost-ref   ...without HIRAV_FAST: upstream's code paths
+#   make -C DXX-Rebirth/host            dxhost       the port as DXX-Rebirth.app has it
+#   make -C DXX-Rebirth/host ref        dxhost-ref   ...without HIRAV_FAST: upstream's code paths
 #
 # dxhost DATA_DIR FRAMES [OUT] runs the game headless on a fixed clock (see
 # dxhost.cpp). Every speed change in the port is held to dxhost-ref by the
