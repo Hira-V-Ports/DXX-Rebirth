@@ -26,9 +26,8 @@
 //   - plain __sync_*_and_fetch_4 (PhysicsFS counts references with them):
 //     only the game's thread uses PhysicsFS -- the audio thread plays from
 //     memory, and songs are read on the game's thread (music.cpp).
-//   - libgcc's conversions between double/float and 64-bit integers (its own
-//     read their constants absolutely; include/fp64_conv.hpp, which opl3.lib
-//     shares).
+//   (libgcc's conversions between double/float and 64-bit integers, whose own
+//   read their constants absolutely, are libbigint.a's: lib/libu/fp64conv.cpp.)
 //
 // Built with -fno-builtin, so these loops stay loops rather than becoming
 // calls to themselves.
@@ -639,8 +638,7 @@ unsigned __sync_sub_and_fetch_4(volatile void *p, unsigned v) { return __sync_ad
 
 }  // extern "C"
 
-// double/float <-> 64-bit integers (shared with opl3.lib)
-#include "fp64_conv.hpp"
+// (double/float <-> 64-bit integers: libbigint.a's, lib/libu/fp64conv.cpp)
 
 /*
  *  libstdc++'s out-of-line parts
