@@ -67,6 +67,7 @@
 // and by an audio thread every few milliseconds (it keeps playing while the
 // game loads), to keep the ring a few display frames ahead.
 #include "libu.hpp"
+#include "audiostream.hpp"
 #include "ucfg.hpp"
 #include "picture.hpp"
 #include "pacer.hpp"
@@ -372,12 +373,8 @@ void copy_picture(u8 *base, const u8 *pixels, u32 pitch, u32 rows, u32 cols)
 // ---------------------------------------------------------------------------
 //  The sound ring
 // ---------------------------------------------------------------------------
-struct alignas(16) AudioBuf {
-    usys::AudioRing h;
-    i16 s[2 * kRing];                     // a stereo ring is counted in frames
-};
-AudioBuf *g_abuf = nullptr;
-i32 g_stream = -1;
+// Stereo, 16-bit: a planar stream (u::audio::Stream, docs/Audio-Graph.md §9), its two planes kRing frames each.
+constinit u::audio::Stream g_snd;
 u32 g_per = 800;                          // frames a display frame
 
 // A canvas view w x h for the game's picture (the window's view 0, a new texture replacing any
@@ -442,11 +439,7 @@ bool open_window(i32 w, i32 h)
 
 void close_all()
 {
-    if (g_stream >= 0)
-    {
-        audio_close(g_stream);
-        g_stream = -1;
-    }
+    g_snd.close();
     if (g_win >= 0)
     {
         if (g_state)
@@ -822,30 +815,19 @@ extern "C" {
 int plat_audio_open(int rate, int channels)
 {
     if (rate != 48000 || channels != 2) return -1;
-    if (!g_abuf)
-    {
-        g_abuf = static_cast<AudioBuf *>(aligned_alloc(16, sizeof(AudioBuf)));
-        if (!g_abuf) return -1;
-    }
-    g_abuf->h = usys::AudioRing{};
-    memset(g_abuf->s, 0, sizeof g_abuf->s);   // an underrun plays silence, not old memory
-    usys::AudioOpen ao{};
-    ao.ring = uintptr_t(g_abuf);
-    ao.samples = kRing;
-    ao.channels = 2;
-    ao.volume = usys::AUDIO_UNITY;
-    ao.pan = 0;
-    g_stream = audio_open(&ao);
-    if (g_stream < 0) { Line().s("dxx-rebirth: no sound: ").d(g_stream).out(); return -1; }
-    g_per = ao.per_frame ? ao.per_frame : 800;
+    u::audio::Stream::Config sc;                 // open zeroes the planes: an underrun plays silence, not old memory
+    sc.channels = 2; sc.sample = u::audio::Sample::S16; sc.samples = kRing;
+    const i32 e = g_snd.open(sc);
+    if (e < 0) { Line().s("dxx-rebirth: no sound: ").d(e).out(); return -1; }
+    g_per = g_snd.per_frame() ? g_snd.per_frame() : 800;
     return 0;
 }
 
 // Frames wanted: enough to keep kAhead display frames in the ring.
 uint32_t plat_audio_room(void)
 {
-    if (g_stream < 0) return 0;
-    usys::AudioRing &h = g_abuf->h;
+    if (!g_snd.is_open()) return 0;
+    usys::AudioRing &h = g_snd.header();
     audio_space(&h, kRing);
     const u32 queued = h.write - __atomic_load_n(&h.read, __ATOMIC_ACQUIRE);
     const u32 want = kAhead * g_per;
@@ -854,31 +836,31 @@ uint32_t plat_audio_room(void)
 
 void plat_audio_write(const int16_t *frames, uint32_t n)
 {
-    usys::AudioRing &h = g_abuf->h;
-    // write, read and the ring's size are in frames: a frame is two samples
+    usys::AudioRing &h = g_snd.header();
+    // the game's frames, interleaved, into the two planes (write, read and the planes counted in frames)
     const u32 room = audio_space(&h, kRing);
     if (n > room) n = room;
     const u32 w = h.write;
+    int16_t *const l = g_snd.s16(0), *const r = g_snd.s16(1);
     for (u32 i = 0; i < n; ++i)
     {
-        const u32 at = 2 * ((w + i) % kRing);
-        g_abuf->s[at] = frames[2 * i];
-        g_abuf->s[at + 1] = frames[2 * i + 1];
+        const u32 at = (w + i) % kRing;
+        l[at] = frames[2 * i];
+        r[at] = frames[2 * i + 1];
     }
     __atomic_store_n(&h.write, w + n, __ATOMIC_RELEASE);
 }
 
 void plat_audio_close(void)
 {
-    // the thread stopped first (it fills through g_stream), then the stream
+    // the thread stopped first (it fills through g_snd), then the stream
     if (g_audio_thread)
     {
         g_audio_quit = true;
         for (u32 i = 0; i < 500 && !g_audio_done; ++i) sleep_ms(1);
         g_audio_thread = false;
     }
-    if (g_stream >= 0) audio_close(g_stream);
-    g_stream = -1;
+    g_snd.close();
 }
 
 void plat_audio_lock(void) { g_audio_lock.lock(); }
@@ -892,7 +874,7 @@ void plat_mve_unlock(void) { g_mve_lock.unlock(); }
 
 void plat_audio_start(void (*service)(void))
 {
-    if (g_audio_thread || g_stream < 0) return;
+    if (g_audio_thread || !g_snd.is_open()) return;
     g_service = service;
     g_audio_quit = false;
     g_audio_done = false;
