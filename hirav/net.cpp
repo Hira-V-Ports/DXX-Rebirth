@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // net.cpp -- the sockets of hirav/net/hirav_sockets.h (Hira-V; not part of
 // DXX-Rebirth): none open yet, so the UDP game's menus say the network cannot
 // be reached. The host reference uses the host's own sockets.

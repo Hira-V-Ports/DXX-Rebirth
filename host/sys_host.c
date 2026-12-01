@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // sys_host.c -- hirav/hv_sys.h over POSIX, for the host reference (Hira-V;
 // not part of DXX-Rebirth). DXX-Rebirth.app has the same calls over Hira-V's
 // (hirav/sys.cpp).

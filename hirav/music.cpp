@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // music.cpp -- Descent's music: its HMP songs on an OPL3, with its own
 // instrument banks, mixed under the sound at 48 kHz (Hira-V; not part of
 // DXX-Rebirth). Upstream plays HMP through SDL_mixer or Windows' MIDI; here

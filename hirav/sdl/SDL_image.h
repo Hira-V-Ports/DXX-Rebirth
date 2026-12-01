@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 #ifndef HIRAV_SDL_IMAGE_H
 #define HIRAV_SDL_IMAGE_H
 // SDL_image.h -- SDL_image's PCX reader, all DXX-Rebirth uses of it (Hira-V;

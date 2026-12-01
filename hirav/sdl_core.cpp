@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // sdl_core.cpp -- SDL 1.2's interface as DXX-Rebirth uses it (hirav/sdl/),
 // over the platform's few calls (hirav/plat.h) (Hira-V; not SDL, and none of
 // its code). Built into the game, for Hira-V and the host reference alike:

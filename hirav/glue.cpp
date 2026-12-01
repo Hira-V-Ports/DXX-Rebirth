@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // glue.cpp -- what DXX-Rebirth's build supplies besides its sources (Hira-V;
 // not part of DXX-Rebirth). Built into the game, for Hira-V and for the host
 // reference alike.

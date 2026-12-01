@@ -1,3 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
 # host/Makefile -- the host reference (Hira-V; not part of DXX-Rebirth): the
 # same game sources, the same PhysFS and the same SDL subset as DXX-Rebirth.app,
 # built for this computer with host/dxhost.cpp in place of the frontend.

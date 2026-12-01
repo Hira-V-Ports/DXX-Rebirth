@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // dxhost.cpp -- the host reference: the game as DXX-Rebirth.app builds it, on a
 // fixed clock, with no window (Hira-V; not part of DXX-Rebirth). hirav/plat.h
 // over files: each present is a display frame, 1/60 s of the clock; nothing

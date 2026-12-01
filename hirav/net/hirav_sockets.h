@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 #ifndef HIRAV_SOCKETS_H
 #define HIRAV_SOCKETS_H
 // hirav_sockets.h -- the BSD sockets interface DXX-Rebirth's UDP multiplayer

@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 #ifndef HIRAV_SDL_H
 #define HIRAV_SDL_H
 // SDL.h -- the part of SDL 1.2's interface DXX-Rebirth's software build uses

@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 // sys.cpp -- hirav/hv_sys.h over Hira-V's calls, for the game's C library
 // and PhysicsFS (Hira-V; not part of DXX-Rebirth). They are hosted, built
 // against newlib's headers, and cannot include libu (whose headers need the

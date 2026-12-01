@@ -12,17 +12,18 @@ Hira-V as an app bundle. Hira-V's `software/ports/README.md` describes them all.
 | | |
 |---|---|
 | Project | DXX-Rebirth: <https://github.com/dxx-rebirth/dxx-rebirth> |
-| Version | D1X, `DXX_VERSION_SEQ=0,61,0`; the upstream commit it was taken at is not recorded |
+| Version | D1X, `DXX_VERSION_SEQ=0,61,0` |
+| Commit | `6943b924bea749543ef5729f31a28345e79716d2` (2026-10-11, "Merge branch python-version into master"), found afterwards by comparison, not recorded at the time: of the 348 files in `d1x/` as first committed here (`92715f7`, 2026-10-19), 293 are byte-identical to that commit, and the other 55 are exactly the files Hira-V changed (each carries `HIRAV` / `Hira-V:` edits). No upstream commit matches more files or fewer changed lines. The merge just before it (`356bf573`) and two side-branch commits merged later (`4699afb1`, `4ba2f0ac`, dated 2026-10-20/21, after the port) have the same contents for these files; `6943b924` is the last master commit with them before the port. |
 | Taken | in `d1x/`: `common/`, `similar/`, `d1x-rebirth/main/` and, from D2X, only `d2x-rebirth/libmve/`; upstream's `COPYING.txt`, `GPL-3.txt`, `README.md` |
 | Also taken | [PhysicsFS](https://icculus.org/physfs/) 3.2, in `physfs/`: the core and the directory and HOG archivers only |
 
 ## Licence
 
 GPL-3.0 with DXX-Rebirth's additional permission for Parallax's original code, which stays under
-Parallax's non-commercial licence: [LICENCE.txt](LICENCE.txt) has both texts (upstream's
+Parallax's non-commercial licence: [LICENSE.txt](LICENSE.txt) has both texts (upstream's
 `d1x/COPYING.txt` and `d1x/GPL-3.txt`, kept there too) and notes. PhysicsFS is under the zlib
 licence ([physfs/LICENSE.txt](physfs/LICENSE.txt)). The bundle says "Parallax non-commercial,
-GPL-3". Hira-V's own files here (below) have no licence stated yet: Hira-V itself names none (see LICENCE.txt).
+GPL-3". Hira-V's own files here (the table below) are under the Mozilla Public License 2.0 (MPL-2.0), as is the Hira-V SDK the port builds against; each of their source files carries MPL-2.0's notice, and the MPL-2.0 text is at the end of LICENSE.txt. `physfs/physfs_platform_hirav.c` also hold code or tables taken from upstream, so they carry no MPL notice; LICENSE.txt says why. MPL-2.0 is compatible with the GPL (it names the GPL as a Secondary License, MPL-2.0 §3.3), so these files can be part of the GPL app, which is distributed under the GPL with its full source.
 
 ## What Hira-V changed and added
 

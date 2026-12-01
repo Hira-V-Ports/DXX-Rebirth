@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
 #ifndef BUILD_DXXSCONF_H_SEEN
 #define BUILD_DXXSCONF_H_SEEN
 // dxxsconf.h -- what DXX-Rebirth's SConstruct would write for this build
