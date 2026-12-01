@@ -1,4 +1,8 @@
 /*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
  * physfs_platform_hirav.c -- PhysicsFS's platform layer for Hira-V and for
  * the host reference alike (Hira-V; not part of PhysicsFS, but written
  * against its platform contract in physfs_internal.h, after

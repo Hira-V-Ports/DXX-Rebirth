@@ -23,7 +23,7 @@ GPL-3.0 with DXX-Rebirth's additional permission for Parallax's original code, w
 Parallax's non-commercial licence: [LICENSE.txt](LICENSE.txt) has both texts (upstream's
 `d1x/COPYING.txt` and `d1x/GPL-3.txt`, kept there too) and notes. PhysicsFS is under the zlib
 licence ([physfs/LICENSE.txt](physfs/LICENSE.txt)). The bundle says "Parallax non-commercial,
-GPL-3". Hira-V's own files here (the table below) are under the Mozilla Public License 2.0 (MPL-2.0), as is the Hira-V SDK the port builds against; each of their source files carries MPL-2.0's notice, and the MPL-2.0 text is at the end of LICENSE.txt. `physfs/physfs_platform_hirav.c` also hold code or tables taken from upstream, so they carry no MPL notice; LICENSE.txt says why. MPL-2.0 is compatible with the GPL (it names the GPL as a Secondary License, MPL-2.0 §3.3), so these files can be part of the GPL app, which is distributed under the GPL with its full source.
+GPL-3". Hira-V's own files here (the table below) are under the Mozilla Public License 2.0 (MPL-2.0), as is the Hira-V SDK the port builds against; each of their source files carries MPL-2.0's notice, and the MPL-2.0 text is at the end of LICENSE.txt. MPL-2.0 is compatible with the GPL (it names the GPL as a Secondary License, MPL-2.0 §3.3), so these files can be part of the GPL app, which is distributed under the GPL with its full source.
 
 ## What Hira-V changed and added
 

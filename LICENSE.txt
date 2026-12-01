@@ -811,11 +811,9 @@ NOTES
    Hira-V's too. The Hira-V SDK this port builds against is MPL-2.0. The
    full MPL-2.0 text is at the end of this file.
 
-   These Hira-V files also contain code or tables taken from upstream, so
-   they carry no MPL-2.0 notice, and upstream's licence applies to the
-   upstream parts in them: physfs/physfs_platform_hirav.c (PhysicsFS's
-   platform layer, written after PhysicsFS's zlib-licensed
-   physfs_platform_posix.c).
+   physfs/physfs_platform_hirav.c, PhysicsFS's platform layer for Hira-V
+   (written against PhysicsFS's platform contract, after its zlib-licensed
+   physfs_platform_posix.c), is Hira-V's and carries the MPL-2.0 notice.
 
    Hira-V's files are compiled and linked with D1X into one program,
    DXX-Rebirth.app. That program is a combined work, and it may be
