@@ -217,7 +217,9 @@ before):
   loaded with the game since 2026-10-29): libADLMIDI 1.6.3's sequencer and MIDI-to-OPL voice
   allocation, DOSBox's OPL3 emulator (DBOPL) at 48 kHz, with no embedded banks and only the
   DOSBox emulators on Hira-V. The host build links the same `lib/opl3.cpp` and libADLMIDI in,
-  with Nuked and Opal compiled too. The move was held to the host reference: the same sound,
+  with Nuked and Opal compiled too. (Since then opl3.lib's default engine is hvopl3's own MIDI
+  driver and chip, `OPL3_ENGINE=drv`; libADLMIDI is `OPL3_ENGINE=adl`, kept for A/B comparison.)
+  The move was held to the host reference: the same sound,
   byte for byte, 30 s of the title (with a planted change caught), and under the emulator the
   DAC the host's samples for 27 s.
 - The instruments are Descent's own, what its DOS driver (HMI's SOS) loaded into an FM

@@ -29,7 +29,7 @@ DXX-Rebirth --size=2:1      the window opened at that scale (--size=WxH, --size=
 | | |
 |---|---|
 | The game | [DXX-Rebirth](https://github.com/dxx-rebirth/dxx-rebirth)'s D1X (`DXX_VERSION_SEQ=0,61,0`), in `d1x/`: `common/`, `similar/`, `d1x-rebirth/main/` and, from D2X, only `d2x-rebirth/libmve/`. The upstream commit it was taken at is not recorded. GPL-3 (`d1x/COPYING.txt`, `d1x/GPL-3.txt`), over Parallax's original source licence. |
-| The music | opl3.lib (`software/lib/opl3.hpp`, docs/MIDI.md), loaded with the game: [libADLMIDI](https://github.com/Wohlstand/libADLMIDI) 1.6.3, in `software/lib/opl3/adlmidi/` since 2026-10-29 (it was `adlmidi/` here): its MIDI sequencer, MIDI-to-OPL voice allocation and DOSBox's OPL3 emulator (DBOPL). LGPL-2.1 / GPL (`software/lib/opl3/adlmidi/LICENSE*.txt`). |
+| The music | opl3.lib (`software/lib/opl3.hpp`, docs/MIDI.md), loaded with the game. By default (`OPL3_ENGINE=drv`) it is hvopl3's own MIDI driver and chip (`software/submodules/hvopl3/`, BSD-3-Clause). `OPL3_ENGINE=adl` builds it on [libADLMIDI](https://github.com/Wohlstand/libADLMIDI) 1.6.3 instead (in `software/lib/opl3/adlmidi/` since 2026-10-29; it was `adlmidi/` here): its MIDI sequencer, MIDI-to-OPL voice allocation and, with `OPL3_CHIP=dosbox`, DOSBox's OPL3 emulator (DBOPL); LGPL-2.1 / GPL (`software/lib/opl3/adlmidi/LICENSE*.txt`). The port was made on libADLMIDI and DBOPL. |
 | The files | [PhysicsFS](https://icculus.org/physfs/) 3.2, in `physfs/`: the core, the directory and HOG archivers only, and a platform of our own (`physfs_platform_hirav.c`). zlib licence (`physfs/LICENSE.txt`). |
 | The data | Parallax's, not free to give away, never committed (below). |
 
@@ -65,7 +65,7 @@ Every change to D1X is under `HIRAV` (55 files in `d1x/`), each speed change und
    (`u_mem.h`), texture lines touched in one run (`ntmap.cpp`). See
    [software/ports/DXX-Rebirth/docs/DXX-Rebirth_Porting.md](docs/DXX-Rebirth_Porting.md).
 
-libADLMIDI (in opl3.lib): `HIRAV_FAST` speed changes to DBOPL (two-operator channels, bulk
+libADLMIDI (in opl3.lib's `adl` engine): `HIRAV_FAST` speed changes to DBOPL (two-operator channels, bulk
 `generate32`, baked rate tables in `dbopl_rates.h`), its read-only data for a pure library
 (`DBOPL_PURE`: `dbopl_tables.h` and `constexpr` tables; a fixed library-wide error string, a
 `constexpr` empty instrument), and one `std::abort()` for a `throw`. PhysicsFS: only the platform selection (`physfs_platforms.h`).
@@ -77,7 +77,7 @@ libADLMIDI (in opl3.lib): `HIRAV_FAST` speed changes to DBOPL (two-operator chan
 | `dxx-rebirth.cpp` | The frontend: the window, keys and pointer, the sound ring and its thread, the clock, the data folder, the test options. It implements `hirav/plat.h` and calls the game only to start it (`d1x_main`). |
 | `hirav/plat.h` | All the game's side and the frontend share: the clock, the picture, input, sound. Plain C. |
 | `hirav/sdl/`, `hirav/sdl_core.cpp` | The subset of SDL 1.2's interface D1X uses, ours (none of SDL's code): 8-bit surfaces, an event queue, the audio callback, `SDL_RWops` over memory, SDL_image's PCX reader. |
-| `hirav/music.cpp` | Descent's HMP songs through opl3.lib (libADLMIDI on DBOPL), with the game's own instrument banks. |
+| `hirav/music.cpp` | Descent's HMP songs through opl3.lib, with the game's own instrument banks. |
 | `hirav/compat.cpp` | The C and C++ library the game and PhysicsFS call (stdio to the console, `vsnprintf`, `sscanf`, `strtod`, `<string.h>`, `<ctype.h>`, `<time.h>`, libstdc++'s out-of-line parts, libgcc's float/64-bit conversions). |
 | `hirav/sys.cpp`, `hirav/hv_sys.h` | Hira-V's files, clock and console for that library and PhysicsFS (freestanding, over libu). |
 | `hirav/dxxsconf.h` | What DXX-Rebirth's SConstruct would write, by hand. |
@@ -150,12 +150,13 @@ display's 60 frames a second at most (its VSync is on), and measures its own fra
 
 **The sound**: the game's mixer at 48 kHz stereo (its 11,025 Hz sounds stepped and
 interpolated), the music added under it, into a 4096-frame ring kept 3 display frames
-ahead. It is filled whenever the game presents, sleeps or polls for events, and by an
+ahead: a planar stream (`u::audio::Stream`, docs/Audio-Graph.md §9), its two planes split from the
+interleaved frames. It is filled whenever the game presents, sleeps or polls for events, and by an
 audio thread every 4 ms under the game's audio lock, so it keeps playing while a level
 loads.
 
 **The music**: each HMP song is turned into a MIDI file by D1X's `hmp2mid` and played by
-opl3.lib (libADLMIDI on DBOPL) at 48 kHz, with the instrument banks the DOS game loaded into an FM
+opl3.lib (hvopl3's driver and chip by default) at 48 kHz, with the instrument banks the DOS game loaded into an FM
 card: the pair `descent.sng` names for the song (the registered game), else `melodic.bnk`
 and `drum.bnk` (the shareware). A song plays its `.hmq` (the FM arrangement) where there is
 one, else its `.hmp`.
@@ -228,7 +229,7 @@ The script that compares the two runs is not committed.
   board, 2026-10-26; the figures are the port's).
 - An emulator test like `emu/tests/quicknes.sh`.
 - Speed figures on the Blackhole (it works there, 2026-10-26).
-- Network play (no sockets), joysticks.
+- Network play: `hirav/net.cpp`'s sockets are stubs (none open), so the UDP game's menus say the network cannot be reached. (Game controllers work, through the system's game controls.)
 
 ## History
 
