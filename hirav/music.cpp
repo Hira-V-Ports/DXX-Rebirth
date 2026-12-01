@@ -4,7 +4,7 @@
 // songs.cpp calls these instead (marked Hira-V: there).
 //
 //   - a song: D1X's hmp2mid (common/misc/hmp.cpp) makes a standard MIDI file
-//     of it, and opl3.lib (lib/opl3.hpp, loaded with the game) plays that:
+//     of it, and opl3.lib (lib/opl3/opl3.hpp, loaded with the game) plays that:
 //     libADLMIDI's sequencer and MIDI-to-OPL voice allocation, DOSBox's OPL3
 //     emulator at 48 kHz.
 //   - the instruments: Descent's own, what its DOS sound driver (HMI's SOS)
@@ -27,7 +27,7 @@
 #include <vector>
 #include <strings.h>
 #include <stdio.h>
-#include "lib/opl3.hpp"
+#include "opl3/opl3.hpp"
 #include "physfsx.h"
 #include "hmp.h"
 #include "console.h"
