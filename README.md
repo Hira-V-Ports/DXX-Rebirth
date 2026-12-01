@@ -1,24 +1,106 @@
 # DXX-Rebirth (Descent)
 
-`DXX-Rebirth.app`: Parallax's Descent (1995), DXX-Rebirth's D1X with a Hira-V platform layer. How it
-was ported and its internals: [README.hira-v.md](README.hira-v.md). Source: `dxx-rebirth.cpp` (the
-window, keys, sound, clock), `hirav/` (D1X's SDL subset and `plat.h`), `d1x/` (upstream, with
-`HIRAV` changes), `host/dxhost.cpp` (the host reference).
+`DXX-Rebirth.app` (`Descent.app` until 2026-11-17): Parallax's Descent (1995) in a window, for
+Hira-V. It is DXX-Rebirth's D1X engine, software-rendered, with a Hira-V platform layer; its music is
+played on an emulated OPL3 by Hira-V's `opl3.lib`.
+
+This repository is one of the "Hira-V Ports": a program another project wrote, made to run on
+Hira-V as an app bundle. Hira-V's `software/ports/README.md` describes them all.
+
+## Upstream
+
+| | |
+|---|---|
+| Project | DXX-Rebirth: <https://github.com/dxx-rebirth/dxx-rebirth> |
+| Version | D1X, `DXX_VERSION_SEQ=0,61,0`; the upstream commit it was taken at is not recorded |
+| Taken | in `d1x/`: `common/`, `similar/`, `d1x-rebirth/main/` and, from D2X, only `d2x-rebirth/libmve/`; upstream's `COPYING.txt`, `GPL-3.txt`, `README.md` |
+| Also taken | [PhysicsFS](https://icculus.org/physfs/) 3.2, in `physfs/`: the core and the directory and HOG archivers only |
+
+## Licence
+
+GPL-3.0 with DXX-Rebirth's additional permission for Parallax's original code, which stays under
+Parallax's non-commercial licence: [LICENCE.txt](LICENCE.txt) has both texts (upstream's
+`d1x/COPYING.txt` and `d1x/GPL-3.txt`, kept there too) and notes. PhysicsFS is under the zlib
+licence ([physfs/LICENSE.txt](physfs/LICENSE.txt)). The bundle says "Parallax non-commercial,
+GPL-3". Hira-V's own files here (below) have no licence stated yet: Hira-V itself names none (see LICENCE.txt).
+
+## What Hira-V changed and added
+
+Every change to D1X is under `HIRAV` (55 files in `d1x/`; speed changes also under `HIRAV_FAST`),
+commented `Hira-V:` in place and summarised in [README.hira-v.md](README.hira-v.md), "Local
+changes": no exceptions, no libstdc++ beyond its headers, three upstream bugs fixed, the platform,
+and speed. Hira-V added:
+
+| File | What |
+|---|---|
+| `dxx-rebirth.cpp` | the frontend: the window, keys, sound, clock (the platform under the SDL interface) |
+| `hirav/sdl/`, `hirav/plat.h`, `hirav/sdl_core.cpp` | the part of SDL 1.2's interface the game uses, written for Hira-V (no SDL code) |
+| `hirav/glue.cpp`, `hirav/compat.cpp`, `hirav/sys.cpp`, `hirav/hv_sys.h`, `hirav/dxxsconf.h` | the C library pieces, files and configuration |
+| `hirav/music.cpp` | the music, through `opl3.lib` |
+| `hirav/net.cpp`, `hirav/net/` | the sockets the multiplayer code is built against (stubs) |
+| `physfs/physfs_platform_hirav.c` | PhysicsFS's platform for Hira-V |
+| `host/` | the same game built for a PC: the reference every speed change is held to |
+| `DXX-Rebirth.app/`, `icon.txt` | the bundle's skeleton (`info.cfg`, strings) and its icon |
+
+## Building
+
+Not on its own: this repository is a submodule of Hira-V, at `software/ports/DXX-Rebirth`, and is
+built only as part of Hira-V. It needs Hira-V's headers (`software/include/`), its libraries
+(`software/lib/NAME/`, included as `"NAME/NAME.hpp"`) and its `software/Makefile`.
+
+- Fetch it with Hira-V: `git clone --recurse-submodules`, or `git submodule update --init
+  software/ports` in a clone. A port that is not checked out is left out of the build
+  (`PORTS_ABSENT`).
+- Hira-V's `software/Makefile` builds it with the other apps (`make -C software apps`; also
+  `all`, `disk`, `install-apps`, `install-disk`). There it is the program `dxx-rebirth`
+  (`PORT_PROGS`: `dxx-rebirth:DXX-Rebirth`) and the bundle `DXX-Rebirth.app`; its rules are the section headed
+  DXX-REBIRTH.
+- Products: `software/build_out/<config>/ports/DXX-Rebirth/` (the objects, `dxx-rebirth.elf`, `dxx-rebirth.bin`,
+  the bundle `DXX-Rebirth.app`), and the zar bundle the installs put on a card,
+  `software/build_out/<config>/apps/packed/DXX-Rebirth.app`.
+- It loads `opl3.lib` (Hira-V's `software/lib/opl3/`) for its music. Its base settings are
+  Hira-V's `software/disk/config/DXX-Rebirth/app.base.cfg`.
+
+## Machines
+
+Built for every Hira-V machine (`DYN_APPS` in Hira-V's `software/Makefile`): the Tang (Andes A25, RV32), the Blackhole (X280), the Pioneer (SG2042), the VisionFive 2 (JH7110) and the SpacemiT K3. Hira-V's `software/ports/README.md` records it as tested working on the Tang and the Blackhole (2026-10-26). Its speed figures are Tang board figures from when it was ported
+(2026-10-19); none have been taken on the Blackhole. See [README.hira-v.md](README.hira-v.md),
+"Status".
+
+## ROMs and data
+
+Descent's data, which is Parallax's and not free to give away: `descent.hog` and `descent.pig` from
+the shareware (1.4) or the registered game, with any missions beside them. None are in this
+repository (`.gitignore` keeps out `*.hog`, `*.pig`, `*.ham`, missions, demos, pilots, saves). They
+are looked for in the settings' `data` folders: `/net/data/assets/descent/`, then
+`/sd/data/assets/descent/`. The game writes its own files (`descent.cfg`, pilots, saved games) in
+`/sd/config/DXX-Rebirth/`.
+
+ROMs, disk images and game data are never committed to this repository.
+
+## Status and limits
+
+- No emulator test; each speed change is held to the host reference instead.
+- Network play does not work: `hirav/net.cpp`'s sockets are stubs.
+- Not yet: board timings since the move to `software/ports/` and to USB-usage keys; speed figures
+  on the Blackhole.
+
+## Using it
 
 ```
 DXX-Rebirth                  the game, from the data in the settings' folders
 DXX-Rebirth -- ARGS...       ...with D1X's own arguments
 ```
 
-## Settings
+### Settings
 
 `/sd/config/DXX-Rebirth/app.cfg` over `app.base.cfg`: `data` (folders `descent.hog` and
 `descent.pig` are looked for in). The game keeps its own settings, pilots and saved games
 beside them.
 
-## The controls
+### The controls
 
-Descent's flying is the system's game controls (docs/Gamepads.md, "DXX-Rebirth (Descent)"): its 35 button
+Descent's flying is the system's game controls (Hira-V's docs/Gamepads.md, "DXX-Rebirth (Descent)"): its 35 button
 functions and 6 axes, each bound to a key and/or a game controller's control, in
 `/sd/config/DXX-Rebirth/controls.cfg` over `controls.base.cfg`. **Options > Controls > Game
 controls...** opens the Controls dialog, in place of D1X's own keyboard and weapon-key menus.
@@ -39,7 +121,13 @@ controls...** opens the Controls dialog, in place of D1X's own keyboard and weap
 Slide on and Bank on turn the Pitch and Turn axes into sliding and banking, as D1X's joystick
 did. The mouse stays D1X's (Options > Controls > Customize Mouse).
 
-## The app's own keys
+### The app's own keys
 
 D1X's own keys (F1 help, Esc the menu, ...) are the game's. And Ctrl+F11 / Ctrl+F12: the picture
 a whole size smaller / bigger.
+
+## More
+
+- [README.hira-v.md](README.hira-v.md): how it was ported, how it runs, its speed and tests
+- [docs/DXX-Rebirth_Porting.md](docs/DXX-Rebirth_Porting.md): what the port taught
+- [d1x/README.md](d1x/README.md): upstream's own README

@@ -89,7 +89,7 @@ libADLMIDI (in opl3.lib's `adl` engine): `HIRAV_FAST` speed changes to DBOPL (tw
 
 ## Building and installing
 
-`software/Makefile` (DESCENT) builds the game, PhysicsFS and `hirav/` into
+`software/Makefile` (DXX-REBIRTH) builds the game, PhysicsFS and `hirav/` into
 `software/build_out/<config>/ports/DXX-Rebirth/libdxx-rebirth.a`, and the frontend against it. The
 game's units are hosted C++23 (`-std=gnu++23 -funsigned-char`, `int32_t` as `int`), compiled
 against newlib's and libstdc++'s headers with neither linked; the frontend and `sys.cpp` are
