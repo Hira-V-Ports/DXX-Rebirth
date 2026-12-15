@@ -331,7 +331,7 @@ void events(bool block)
     usys::WmEvent ev[16];
     for (u32 flags = block ? usys::WM_WAIT_BLOCK : 0u;; flags = 0)
     {
-        const i32 n = wm_wait(ev, 16, flags);
+        const i32 n = g_pic.wait(ev, 16, flags);   // (less the toolkit's: picture.hpp)
         if (n <= 0) return;
         for (i32 i = 0; i < n; ++i)
         {
@@ -408,7 +408,7 @@ bool open_window(i32 w, i32 h)
     if (!g_pic.open(req, u32(w), u32(h), *g_state, *g_args, "dxx-rebirth")) return false;
     g_win = g_pic.win;
     if (!make_canvas(w, h)) return false;
-    wm_title(g_win, ustr(g_title));
+    g_pic.title(g_title);                    // shaped in the theme's UI font (ui.lib)
     layout();
     wm_present(g_win);                                              // the window shown
     // What a picture's copy costs here: 32 KiB heap to heap, then heap to the
@@ -764,7 +764,7 @@ void plat_present(const uint8_t *pixels, int pitch, const uint32_t *palette, int
 void plat_title(const char *title)
 {
     cat(g_title, sizeof g_title, title);
-    if (g_win >= 0) wm_title(g_win, ustr(g_title));
+    if (g_win >= 0) g_pic.title(g_title);                    // shaped in the theme's UI font (ui.lib)
 }
 
 void plat_cursor(int) { }
