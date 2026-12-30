@@ -1,3 +1,3 @@
 # DXX-Rebirth.app の言葉、日本語。ウィンドウはゲームだけ、題はゲームのもの。
 info.name        = DXX-Rebirth
-info.description = Descent：DXX-Rebirth の D1X エンジン（ゲームのデータは /sd/data/assets/descent/ に）
+info.description = Descent：DXX-Rebirth の D1X エンジン（ゲームのデータは /local/disks/sys/data/assets/descent/ に）

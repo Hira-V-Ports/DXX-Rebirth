@@ -126,12 +126,15 @@ no CD-ROMs. `hv_sys.h` is implemented twice: `hirav/sys.cpp` over libu (FAT date
 into seconds since 1970) and `host/sys_host.c` over POSIX.
 
 **The data folder.** The app looks for `descent.hog` in each of the settings' `data`
-folders (`/net/data/assets/descent/` then `/sd/data/assets/descent/` with none set,
-`0204fd29`; `/sd/descent/` and `/net/descent/` before that) and passes the first to the
-game as `-hogdir`. A process has no current folder, and the game writes beside its
-program, so it is told its program is `/sd/config/DXX-Rebirth/d1x-rebirth` (or under
-`/net/config/` if the card has no such folder): its `descent.cfg`, pilots and saves land
-beside the app's own settings.
+folders (with none set, `assets/descent/` in each of `SYS_DIR`'s data folders:
+`/net/data/assets/descent/` then `/local/disks/sys/data/assets/descent/`; before ABI 0.29 the
+same two by hand, `0204fd29`) and passes the first to the game as `-hogdir`. A process has
+no current folder, and the game writes beside its program, so it is told its program is
+`d1x-rebirth` in its home, the app's config folder (`SYS_DIR`'s CONFIG + APP, made if it is
+not there: `/local/disks/sys/config/DXX-Rebirth/`, or under `/net/config/` with no system
+volume; the owner's decision, Hira-V's docs/Directories.md §13 question 9): its
+`descent.cfg`, pilots and saves land beside the app's own settings. (Before ABI 0.29 the app
+chose the card's folder only if it already existed, else `/net`'s.)
 
 **The HOG first** (`f4f21dd4`). Upstream appends the HOG to the search path, so each file
 the game opens is looked for in the write folder and the data folder first: a stat, a
@@ -213,7 +216,7 @@ here `songs.cpp` calls `music.cpp`, and the music menu offers it (it needed SDL_
 before):
 
 - D1X's `hmp2mid` makes a standard MIDI file of a song, and **opl3.lib** plays it
-  (`software/lib/opl3/opl3.hpp`, [MIDI.md](../../../../docs/MIDI.md) section 9; a system library in `/sd/lib`,
+  (`software/lib/opl3/opl3.hpp`, [MIDI.md](../../../../docs/MIDI.md) section 9; a system library in `/local/disks/sys/lib`,
   loaded with the game since 2026-10-29): libADLMIDI 1.6.3's sequencer and MIDI-to-OPL voice
   allocation, DOSBox's OPL3 emulator (DBOPL) at 48 kHz, with no embedded banks and only the
   DOSBox emulators on Hira-V. The host build links the same `lib/opl3/opl3.cpp` and libADLMIDI in,

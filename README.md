@@ -74,14 +74,15 @@ Descent's data, which is Parallax's and not free to give away: `descent.hog` and
 the shareware (1.4) or the registered game, with any missions beside them. None are in this
 repository (`.gitignore` keeps out `*.hog`, `*.pig`, `*.ham`, missions, demos, pilots, saves). They
 are looked for in the settings' `data` folders: `/net/data/assets/descent/`, then
-`/sd/data/assets/descent/`. The game writes its own files (`descent.cfg`, pilots, saved games) in
-`/sd/config/DXX-Rebirth/`.
+`/local/disks/sys/data/assets/descent/`. The game writes its own files (`descent.cfg`, pilots, saved
+games) in `/local/disks/sys/config/DXX-Rebirth/`.
 
 ROMs, disk images and game data are never committed to this repository.
 
 ## Status and limits
 
-- No emulator test; each speed change is held to the host reference instead.
+- No emulator test of the game; each speed change is held to the host reference instead. (Its home and
+  controls are: Hira-V's `emu/tests/game_home.sh`.)
 - Network play does not work: `hirav/net.cpp`'s sockets are stubs.
 - Not yet: board timings since the move to `software/ports/` and to USB-usage keys; speed figures
   on the Blackhole.
@@ -95,7 +96,7 @@ DXX-Rebirth -- ARGS...       ...with D1X's own arguments
 
 ### Settings
 
-`/sd/config/DXX-Rebirth/app.cfg` over `app.base.cfg`: `data` (folders `descent.hog` and
+`/local/disks/sys/config/DXX-Rebirth/app.cfg` over `app.base.cfg`: `data` (folders `descent.hog` and
 `descent.pig` are looked for in). The game keeps its own settings, pilots and saved games
 beside them.
 
@@ -103,7 +104,7 @@ beside them.
 
 Descent's flying is the system's game controls (Hira-V's docs/Gamepads.md, "DXX-Rebirth (Descent)"): its 35 button
 functions and 6 axes, each bound to a key and/or a game controller's control, in
-`/sd/config/DXX-Rebirth/controls.cfg` over `controls.base.cfg`. **Options > Controls > Game
+`/local/disks/sys/config/DXX-Rebirth/controls.cfg` over `controls.base.cfg`. **Options > Controls > Game
 controls...** opens the Controls dialog, in place of D1X's own keyboard and weapon-key menus.
 
 | Functions | Default keys |

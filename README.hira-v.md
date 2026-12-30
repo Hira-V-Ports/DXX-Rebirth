@@ -112,21 +112,24 @@ Parallax's, not free to give away, and kept out by `.gitignore` (`*.hog`, `*.pig
 missions, demos, pilots, saves): `descent.hog` and `descent.pig` from the shareware (1.4)
 or the registered game, with any missions beside them. The app looks for `descent.hog` in
 each `data` folder of the settings, in order, and takes the first that has it; with no
-`data` line, `/net/data/assets/descent/` then `/sd/data/assets/descent/`
-(`dxx-rebirth.cpp` `find_data`). `software/disk/data/assets` is a committed link to the assets
+`data` line, `assets/descent/` in each of the system's data folders, in its order:
+`/net/data/assets/descent/` then `/local/disks/sys/data/assets/descent/` (`dxx-rebirth.cpp`
+`find_data`; the folders are `SYS_DIR`'s, Hira-V's docs/Directories.md). `software/disk/data/assets` is a committed link to the assets
 kept outside the repository; `make disk` stages through it. The folder found is passed to
 the game as `-hogdir`.
 
 The game writes its own files (`descent.cfg`, pilots, saved games) where it thinks it is:
-it is told it is in `/sd/config/DXX-Rebirth/`, or `/net/config/DXX-Rebirth/` if there is no such
-folder on the card.
+it is told it is in its home, the app's config folder as `SYS_DIR` names it (CONFIG + APP,
+made if it is not there): `/local/disks/sys/config/DXX-Rebirth/`, or `/net/config/DXX-Rebirth/`
+on a machine with no system volume (`find_home`). Its controls are kept there too.
 
-## Settings: `/sd/config/DXX-Rebirth/app.cfg` over `app.base.cfg`
+## Settings: `/local/disks/sys/config/DXX-Rebirth/app.cfg` over `app.base.cfg`
 
 ```
 data = /net/data/assets/descent/   where descent.hog is; one line a folder, in order
-data = /sd/data/assets/descent/
 ```
+
+The base sets no `data` line: the system's data folders are the default (above).
 
 The window opens where it was last, at the size and resolution it last had (`state.cfg`'s
 `main.x`/`main.y`, `main.w`/`main.h` and `res`), else centred at the biggest whole scale that fits
@@ -165,7 +168,7 @@ one, else its `.hmp`.
 keys (F-keys, Esc); any layout works. Pause is a key of its own.
 **Flying** is the system's game controls (docs/Gamepads.md, "DXX-Rebirth (Descent)"): 35 button functions
 (D1X's keyboard list and its weapon keys) and 6 axes, each bound to a key and/or a game controller's control, in
-`/sd/config/DXX-Rebirth/controls.cfg` (its defaults, D1X's keys, `controls.base.cfg`). Options >
+`/local/disks/sys/config/DXX-Rebirth/controls.cfg` (its defaults, D1X's keys, `controls.base.cfg`). Options >
 Controls > "Game controls..." opens the system's dialog in place of D1X's keyboard menu; the
 game reads them once a frame (`similar/main/kconfig.cpp` under `HIRAV`, `hirav/plat.h`
 `plat_controls_*`). The pointer is passed to the game in picture coordinates. Losing focus
@@ -238,4 +241,6 @@ the first speed work. **The 2D phase** (`a4392812`, 2026-10-19): the cached mask
 blits. **The music** (`f4f21dd4`, 2026-10-19): each song's own banks and `.hmq`; the HOG
 first in the search path. **Magnify** (`a136aadc`, 2026-10-20): `--1x`..`--4x` by the window
 manager; the CPU's own 2x doubling and `--scale` gone (2026-10-27: `picture.hpp`'s scale and `--res`). **Data folders** (`0204fd29`,
-2026-10-25): `/net/data/...` then `/sd/data/...` (from `/sd/descent/`, `/net/descent/`).
+2026-10-25): `/net/data/...` then `/sd/data/...` (from `/sd/descent/`, `/net/descent/`). <!-- sd-compat: history -->
+**The system's folders** (2026-12-30, Hira-V ABI 0.29): the data folders and the game's home from
+`SYS_DIR` (docs/Directories.md §9), as the old name of the system volume went.

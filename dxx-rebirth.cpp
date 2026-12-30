@@ -33,20 +33,22 @@
 //
 // THE DATA is Parallax's, not free to give away: descent.hog and descent.pig
 // from the shareware (1.4) or the registered game, in a `data` folder of the
-// settings. The game writes its own settings, pilots and saved games beside
-// this app's settings (/sd/config/DXX-Rebirth/).
+// settings. The game writes its own settings, pilots and saved games in its
+// home: this app's config folder, as SYS_DIR names it (CONFIG + APP:
+// /local/disks/sys/config/DXX-Rebirth/, or /net/config/DXX-Rebirth/ with no system volume).
 //
 // THE CONTROLS are the system's (lib/libu/upadmap.hpp; docs/Gamepads.md "Game controls"): the
 // game's flying functions -- its keyboard ones, and six axes (pitch, turn, slide, bank, throttle)
-// -- each bound to a game controller's control and/or a key, in /sd/config/DXX-Rebirth/controls.cfg
+// -- each bound to a game controller's control and/or a key, in controls.cfg in its home
 // (until the dialog makes it, controls.base.cfg: D1X's default keys). Its Options > Controls >
 // "Game controls..." opens the system's dialog (D1X's own key, joystick and weapon-key menus are
 // gone). The game's kconfig reads them once a frame (hirav/plat.h, plat_controls_*); the mouse
 // stays the game's.
 //
-// THE SETTINGS, /sd/config/DXX-Rebirth/app.cfg over app.base.cfg (ucfg):
+// THE SETTINGS, /local/disks/sys/config/DXX-Rebirth/app.cfg over app.base.cfg (ucfg):
 //
-//   data = /net/data/assets/descent/ where descent.hog is; one line a folder, in order
+//   data = /net/data/assets/descent/ where descent.hog is; one line a folder, in order;
+//                                    unset: assets/descent/ in each data folder (SYS_DIR)
 //
 // THE PICTURE is palette indices (WM_INDEXED8), the game's 256 colours the
 // canvas palette's, in a canvas view the picture's own size, drawn by the window
@@ -495,12 +497,17 @@ bool find_data(char *dir)
             found = true;
         }
     };
-    if (g_config.each("data", [&](const char *d, u32) { look(d); }) == 0)
-    {
-        look("/net/data/assets/descent/");
-        look("/sd/data/assets/descent/");
-    }
+    ucfg::each_folder(g_config, "data", usys::DIR_DATA, "assets/descent/", look);
     return found;
+}
+
+// The game's home, where it keeps its own files (descent.cfg, pilots, saved games) and its
+// controls: this app's config folder (SYS_DIR's CONFIG + APP), made if it is not there --
+// /local/disks/sys/config/DXX-Rebirth/, or /net/config/DXX-Rebirth/ with no system volume.
+// False if there is nowhere to write.
+bool find_home(char *dir)
+{
+    return u::dir(usys::DIR_CONFIG, usys::DIR_APP | usys::DIR_WRITE | u::DIR_CREATE, dir, kPath) > 0;
 }
 
 // THE TEST OPTIONS' key names (host/dxhost.cpp's): a-z 0-9, enter esc space
@@ -894,24 +901,28 @@ int umain(const Args &args)
     g_config = ucfg::load_cfg(args);
     g_state = new ucfg::State(args);
 
-    static char data[kPath], prog[kPath];
-    if (!find_data(data))
+    // The game writes where its program is: tell it it is in its home.
+    static char data[kPath], prog[kPath], dir[kPath];
+    if (!find_home(dir))
     {
-        say("no descent.hog in the settings' data folders (/net/data/assets/descent/, /sd/data/assets/descent/ by default)");
+        say("nowhere to keep the game's own files (no system volume and no /net)");
         return 1;
     }
-    // The game writes where its program is: tell it it is in our settings' folder.
-    const char *dir = "/sd/config/DXX-Rebirth/";
-    if (!exists("/sd/config/DXX-Rebirth")) dir = "/net/config/DXX-Rebirth/";
-    cat(prog, kPath, dir, "d1x-rebirth");
-    Line().s("dxx-rebirth: data ").s(data).s(", the game's own files in ").s(dir).out();
-
+    Line().s("dxx-rebirth: the game's own files in ").s(dir).out();
     // The controls: controls.cfg beside the game's files, or its base until the dialog makes it.
     static char controls[kPath];
     cat(controls, kPath, dir, "controls.cfg");
     g_controls = new upadmap::Input();
     g_controls->begin(controls, kControls, PLAT_CTL_COUNT, 1);
     if (!g_controls->load()) Line().s("dxx-rebirth: controls: neither ").s(controls).s(" nor its .base.cfg -- no keys").out();
+    if (!find_data(data))
+    {
+        say("no descent.hog in the settings' data folders (assets/descent/ in each data folder by default)");
+        return 1;
+    }
+    cat(prog, kPath, dir, "d1x-rebirth");
+    Line().s("dxx-rebirth: data ").s(data).out();
+
     Line().s("dxx-rebirth: image at ").x(u32(uintptr_t(__image_start))).out();
 
     // D1X's arguments: after a "--", passed on as they are
